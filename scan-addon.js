@@ -82,7 +82,11 @@
       const url=URL.createObjectURL(f);
       try{
         const output=await captioner([{role:'user',content:[{type:'image',url:url},{type:'text',text:prompt||'Describe the image in detail. If it contains food, identify visible foods and estimate portions cautiously.'}]}],{max_new_tokens:420});
-        return output?.[0]?.generated_text||output?.generated_text||JSON.stringify(output);
+        const raw=output?.[0]?.generated_text??output?.generated_text??output;
+        if(typeof raw==='string')return raw;
+        if(Array.isArray(raw)){const last=[...raw].reverse().find(x=>x?.role==='assistant')||raw[raw.length-1];if(typeof last==='string')return last;if(typeof last?.content==='string')return last.content;if(Array.isArray(last?.content))return last.content.map(x=>x.text||'').filter(Boolean).join('\\n')||JSON.stringify(last); }
+        if(raw&&typeof raw==='object'&&typeof raw.content==='string')return raw.content;
+        return JSON.stringify(raw);
       }finally{URL.revokeObjectURL(url)}
     }
     el('scanAnalyse').onclick=async()=>{
