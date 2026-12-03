@@ -41,7 +41,7 @@
           <label for="scanPrompt">Description / instructions</label>
           <textarea id="scanPrompt" class="input scan-textarea" placeholder="Describe what you want analysed. For food: identify each visible item, estimate portions, and explain any uncertainty. You can write as much as you need."></textarea>
           <div class="muted">No character limit is imposed by Lyse. Very long prompts may be slower or be truncated internally by the model.</div>
-          <button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse images locally</button>
+          <button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse</button>
           <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">AI model not loaded yet.</div>
         </div>
       </div>
@@ -64,14 +64,14 @@
         status('Downloading the local vision model. This is a one-time browser cache download…',true);
         const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
         env.allowLocalModels=false;env.useBrowserCache=true;
-        captioner=await pipeline('image-text-to-text','HuggingFaceTB/SmolVLM-256M-Instruct',{dtype:'q4',device:'webgpu'});
+        captioner=await pipeline('image-to-text','Xenova/vit-gpt2-image-captioning',{device:'webgpu'});
         return captioner;
       })().catch(async first=>{
         console.warn('WebGPU model load failed; retrying on WASM',first);
         modelPromise=(async()=>{
           const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
           env.allowLocalModels=false;env.useBrowserCache=true;
-          captioner=await pipeline('image-text-to-text','HuggingFaceTB/SmolVLM-256M-Instruct',{dtype:'q4',device:'wasm'});
+          captioner=await pipeline('image-to-text','Xenova/vit-gpt2-image-captioning',{device:'wasm'});
           return captioner;
         })();
         return modelPromise;
@@ -81,12 +81,9 @@
     async function analyseOne(f,prompt){
       const url=URL.createObjectURL(f);
       try{
-        const output=await captioner([{role:'user',content:[{type:'image',url:url},{type:'text',text:prompt||'Describe the image in detail. If it contains food, identify visible foods and estimate portions cautiously.'}]}],{max_new_tokens:420});
-        const raw=output?.[0]?.generated_text??output?.generated_text??output;
-        if(typeof raw==='string')return raw;
-        if(Array.isArray(raw)){const last=[...raw].reverse().find(x=>x?.role==='assistant')||raw[raw.length-1];if(typeof last==='string')return last;if(typeof last?.content==='string')return last.content;if(Array.isArray(last?.content))return last.content.map(x=>x.text||'').filter(Boolean).join('\\n')||JSON.stringify(last); }
-        if(raw&&typeof raw==='object'&&typeof raw.content==='string')return raw.content;
-        return JSON.stringify(raw);
+        const output=await captioner(url,{max_new_tokens:80});
+        const caption=output?.[0]?.generated_text||output?.generated_text||'No caption returned.';
+        return 'Image caption: '+caption+'\\n\\nNote: this lightweight local model supports image captioning, not instruction-following or reliable per-ingredient nutrition extraction.';
       }finally{URL.revokeObjectURL(url)}
     }
     el('scanAnalyse').onclick=async()=>{
@@ -102,7 +99,7 @@
         el('scanResultText').textContent=results.join('\n\n────────────────────\n\n');
         status('Finished. All processing was performed locally in this browser.');
       }catch(e){console.error(e);status('Could not load or run the local model: '+(e.message||e)+'. Try a current Chrome/Edge browser with WebGPU enabled, or reload and retry.')}
-      finally{btn.disabled=false;btn.textContent='Analyse images locally'}
+      finally{btn.disabled=false;btn.textContent='Analyse'}
     };
     el('scanCopy').onclick=()=>navigator.clipboard?.writeText(el('scanResultText').textContent).then(()=>status('Copied analysis to clipboard.')).catch(()=>status('Clipboard access was blocked by this browser.'));
     tab.onclick=()=>{tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===tab));document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));page.classList.add('on')};
