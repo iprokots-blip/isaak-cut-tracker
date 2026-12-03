@@ -1,6 +1,5 @@
 /* Ingredient-level scan review actions for Lyse. */
 (function(){
- const extra='You are a food macro extraction assistant. Return ONLY valid JSON in exactly this format: {"ingredients":[{"name":"ingredient","serving":"estimated portion with units","calories":123,"protein":12.3,"carbs":4.5,"fat":6.7,"notes":"uncertainty"}]}. List EVERY distinct visible food component as a separate ingredient object. NEVER combine a meal into one entry or return only meal totals. Give each ingredient its own estimated portion and calories/protein/carbs/fat. Include visible meat, starch, vegetables, sauces, dairy, oils, toppings and sides separately. Do not invent ingredients that are not visible. Use numeric macros. If no food is visible, return {"ingredients":[]}.';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const id=p=>p+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
  function getItems(raw){
@@ -29,7 +28,6 @@
  function install(){
    const prompt=document.getElementById('scanPrompt'),analyse=document.getElementById('scanAnalyse'),results=document.getElementById('scanResults'),raw=document.getElementById('scanResultText');
    if(!prompt||!analyse||!results||!raw){setTimeout(install,250);return}
-   analyse.addEventListener('click',()=>{if(!prompt.value.includes('Return ONLY valid JSON'))prompt.value=(prompt.value?prompt.value+'\n\n':'')+extra;},true);
    const wrap=document.createElement('div');wrap.id='scanFoodActions';wrap.style.marginTop='12px';
    wrap.innerHTML='<div id="scanMacroTable" style="width:100%;overflow-x:auto"></div><div id="scanActionStatus" class="notice hidden" style="margin-top:10px"></div><div class="scan-actions" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px;gap:8px;margin-top:12px"><button id="scanLogMeal" class="btn" type="button" disabled>Log meal</button><button id="scanAddLibrary" class="btn alt" type="button" disabled>Quick add to Custom</button><button id="scanDismiss" class="btn remove" type="button" aria-label="Cancel" title="Cancel" style="font-size:20px;padding:8px">×</button></div>';
    results.appendChild(wrap);
