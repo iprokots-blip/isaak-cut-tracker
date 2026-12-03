@@ -42,7 +42,7 @@ self.onmessage = async event => {
     send("status", {message:`Analysing image ${index} of ${total}…`});
     // Downscale large phone photos before vision preprocessing to reduce GPU memory spikes.
     const bitmap = await createImageBitmap(file);
-    const maxEdge = 512;
+    const maxEdge = 320;
     const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -51,7 +51,7 @@ self.onmessage = async event => {
     if (!context) throw new Error("Could not prepare the image on this device.");
     context.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
-    const resizedBlob = await canvas.convertToBlob({type:"image/jpeg", quality:0.82});
+    const resizedBlob = await canvas.convertToBlob({type:"image/jpeg", quality:0.72});
     objectUrl = URL.createObjectURL(resizedBlob);
     const image = await RawImage.fromURL(objectUrl);
     const userText = String(prompt || "").trim();
@@ -68,13 +68,19 @@ self.onmessage = async event => {
     const inputs = await processor(textInput, [image], {return_tensors:"pt"});
     const output = await model.generate({
       ...inputs,
-      max_new_tokens:160,
+      max_new_tokens:96,
       do_sample:false
     });
     const inputLen = inputs.input_ids.dims[1];
     const newTokens = output.slice(null,[inputLen,null]);
     const [decoded] = await processor.batch_decode(newTokens,{skip_special_tokens:true});
-    send("result", {index, text:String(decoded || "").trim()});
+    const resultText = String(decoded || "").trim();
+    send("result", {index, text:resultText || '{"ingredients":[]}'});
+    // Release per-image tensors immediately; retaining GPU buffers can crash mobile tabs.
+    for (const value of Object.values(inputs || {})) { try { value?.dispose?.(); } catch {} }
+    try { output?.dispose?.(); } catch {}
+    try { newTokens?.dispose?.(); } catch {}
+    try { image?.dispose?.(); } catch {}
   } catch (error) {
     send("error", {index, message:error?.message || String(error)});
   } finally {
