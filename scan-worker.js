@@ -68,7 +68,7 @@ self.onmessage = async event => {
     const inputs = await processor(textInput, [image], {return_tensors:"pt"});
     const output = await model.generate({
       ...inputs,
-      max_new_tokens:96,
+      max_new_tokens:160,
       do_sample:false
     });
     const inputLen = inputs.input_ids.dims[1];
