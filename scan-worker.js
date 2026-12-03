@@ -40,7 +40,19 @@ self.onmessage = async event => {
   try {
     await ensureModel();
     send("status", {message:`Analysing image ${index} of ${total}…`});
-    objectUrl = URL.createObjectURL(file);
+    // Downscale large phone photos before vision preprocessing to reduce GPU memory spikes.
+    const bitmap = await createImageBitmap(file);
+    const maxEdge = 512;
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d", {alpha:false});
+    if (!context) throw new Error("Could not prepare the image on this device.");
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const resizedBlob = await canvas.convertToBlob({type:"image/jpeg", quality:0.82});
+    objectUrl = URL.createObjectURL(resizedBlob);
     const image = await RawImage.fromURL(objectUrl);
     const userText = String(prompt || "").trim();
     const fullPrompt = hiddenFoodInstructions + "\n\nUser's description: " +
@@ -56,7 +68,7 @@ self.onmessage = async event => {
     const inputs = await processor(textInput, [image], {return_tensors:"pt"});
     const output = await model.generate({
       ...inputs,
-      max_new_tokens:220,
+      max_new_tokens:160,
       do_sample:false
     });
     const inputLen = inputs.input_ids.dims[1];
