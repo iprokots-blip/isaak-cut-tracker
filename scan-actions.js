@@ -46,13 +46,13 @@
    const observer=new MutationObserver(()=>{if(!results.classList.contains('hidden'))refresh()});
    observer.observe(raw,{childList:true,subtree:true,characterData:true});
    log.onclick=()=>{
-     if(!current.length||!window.state){say('No valid ingredient breakdown is available.',true);return}
+     if(!current.length||(typeof state==='undefined'||!state)){say('No valid ingredient breakdown is available.',true);return}
      const date=state.selectedDate||new Date().toISOString().slice(0,10);state.logs=state.logs||[];
      current.forEach(x=>{const known=(state.foods||[]).find(f=>String(f.name||'').trim().toLowerCase()===x.name.toLowerCase());state.logs.push({id:id('l_scan'),date,foodId:known?known.id:id('f_scan'),foodName:x.name,serving:x.serving,qty:1,calories:x.calories,protein:x.protein,carbs:x.carbs,fat:x.fat,notes:'Local AI scan estimate — ingredient logged separately'})});
      save();renderAll();say('Logged '+current.length+' separate ingredients to '+date+'.');log.disabled=true;
    };
    add.onclick=()=>{
-     if(!current.length||!window.state){say('No valid ingredient breakdown is available.',true);return}
+     if(!current.length||(typeof state==='undefined'||!state)){say('No valid ingredient breakdown is available.',true);return}
      state.foods=state.foods||[];let added=0,skipped=0;
      current.forEach(x=>{if(state.foods.some(f=>String(f.name||'').trim().toLowerCase()===x.name.toLowerCase())){skipped++;return}state.foods.unshift({id:id('f_scan'),name:x.name,serving:x.serving,calories:x.calories,protein:x.protein,carbs:x.carbs,fat:x.fat,category:'Custom',source:'Lyse local AI scan estimate'});added++});
      save();renderAll();say('Added '+added+' ingredient'+(added===1?'':'s')+' to Custom'+(skipped?'; skipped '+skipped+' existing item'+(skipped===1?'':'s')+'.':'')+' No diary entries were created.');add.disabled=true;
