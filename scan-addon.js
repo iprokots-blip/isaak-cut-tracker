@@ -60,7 +60,7 @@
     \\\`;
     document.querySelector('.wrap').appendChild(page);
 
-    let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null;
+    let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null,quotaRemaining=null;
     const el=id=>document.getElementById(id);
     function status(t,loading=false){el('scanStatus').innerHTML=(loading?'<span class="scan-spinner"></span>':'')+t}
     function token(){try{return typeof session!=="undefined" ? session?.access_token : null}catch{return null}}
@@ -68,6 +68,7 @@
       if(!q||!Number.isFinite(Number(q.remaining))||!Number.isFinite(Number(q.limit)))return;
       resetAt=q.resetAt||null;
       const remaining=Math.max(0,Number(q.remaining)),limit=Number(q.limit),used=Number(q.used??(limit-remaining));
+      quotaRemaining=remaining;
       renderQuota(remaining,limit,used);
       if(quotaTimer)clearInterval(quotaTimer);
       quotaTimer=setInterval(()=>renderQuota(remaining,limit,used),1000);
@@ -127,7 +128,7 @@
       runNumber++;
       if(activeController){activeController.abort();activeController=null}
       busy=false;
-      el('scanAnalyse').disabled=false;
+      el('scanAnalyse').disabled=quotaRemaining===0;
       el('scanAnalyse').textContent='Analyse meal';
       el('scanProgress').classList.add('hidden');
     }
@@ -205,7 +206,7 @@
       }finally{
         if(thisRun===runNumber){
           busy=false;activeController=null;
-          el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse meal';
+          el('scanAnalyse').disabled=quotaRemaining===0;el('scanAnalyse').textContent='Analyse meal';
         }
       }
     };
