@@ -60,7 +60,7 @@
     \\\`;
     document.querySelector('.wrap').appendChild(page);
 
-    let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null,quotaRemaining=null;
+    let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null,quotaRemaining=null,previewUrls=[];
     const el=id=>document.getElementById(id);
     function status(t,loading=false){el('scanStatus').innerHTML=(loading?'<span class="scan-spinner"></span>':'')+t}
     function token(){try{return typeof session!=="undefined" ? session?.access_token : null}catch{return null}}
@@ -105,12 +105,13 @@
       catch(e){el('scanQuota').textContent=e.message||'Daily AI allowance could not be loaded.'}
     }
     function previews(){
+      previewUrls.forEach(u=>URL.revokeObjectURL(u));previewUrls=[];
       el('scanPreviews').innerHTML='';
       files.forEach((f,i)=>{
-        const u=URL.createObjectURL(f),card=document.createElement('div');card.className='scan-preview';
-        card.innerHTML='<img alt=""><button type="button" aria-label="Remove image">×</button>';
+        const u=URL.createObjectURL(f),card=document.createElement('div');card.className='scan-preview';previewUrls.push(u);
+        card.innerHTML='<img alt="" loading="lazy" decoding="async"><button type="button" aria-label="Remove image">×</button>';
         card.querySelector('img').src=u;
-        card.querySelector('button').onclick=()=>{URL.revokeObjectURL(u);files.splice(i,1);previews()};
+        card.querySelector('button').onclick=()=>{files.splice(i,1);previews()};
         el('scanPreviews').appendChild(card);
       });
       el('scanCount').textContent=files.length?files.length+' image'+(files.length===1?'':'s')+' selected':'No images selected';
