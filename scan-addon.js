@@ -8,7 +8,7 @@
   .scan-preview{position:relative;border:1px solid #dfe5ef;border-radius:12px;overflow:hidden;background:#f8fafc}
   .scan-preview img{width:100%;height:112px;object-fit:cover;display:block}
   .scan-preview button{position:absolute;top:5px;right:5px;border:0;border-radius:8px;background:#0b1630;color:white;padding:5px 8px}
-  .scan-output{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+  .scan-output{display:none!important;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}#scanCopy{display:none!important}
   .scan-textarea{min-height:130px;resize:vertical}
   .scan-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .scan-spinner{width:15px;height:15px;border:2px solid #dbe3ef;border-top-color:#0b1630;border-radius:50%;animation:scanSpin .8s linear infinite}
@@ -27,7 +27,7 @@
     const page=document.createElement('section');page.id='scanPage';page.className='page';
     page.innerHTML=`
       <div class="card">
-        <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Private, on-device food analysis. Your images are not uploaded.</div></div><span class="pill">Local AI</span></div>
+        <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Free, on-device food estimates. Your images stay on this device.</div></div><span class="pill">Local AI</span></div>
         <div class="notice" style="margin-top:12px">First scan downloads a compact model (about 150 MB) and caches it in this browser. Later scans reuse it. Requires a WebGPU-capable browser and internet for the first download.</div>
       </div>
       <div class="scan-shell">
@@ -40,7 +40,7 @@
         </div>
         <div class="card">
           <h3>2. Description</h3>
-          <label for="scanPrompt">What should Lyse know about this meal?</label>
+          <label for="scanPrompt">Meal notes (optional)</label>
           <textarea id="scanPrompt" class="input scan-textarea" placeholder="E.g. homemade air-fried potatoes, one whole egg, mixed vegetables and lamb. The two large pieces are mostly bone."></textarea>
           <button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse</button>
           <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Model loads when you run your first scan.</div>
