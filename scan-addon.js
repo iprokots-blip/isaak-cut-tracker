@@ -64,14 +64,14 @@
         status('Downloading the local vision model. This is a one-time browser cache download…',true);
         const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
         env.allowLocalModels=false;env.useBrowserCache=true;
-        captioner=await pipeline('image-text-to-text','onnx-community/SmolVLM-256M-Instruct',{dtype:'q4',device:'webgpu'});
+        captioner=await pipeline('image-text-to-text','HuggingFaceTB/SmolVLM-256M-Instruct',{dtype:'q4',device:'webgpu'});
         return captioner;
       })().catch(async first=>{
         console.warn('WebGPU model load failed; retrying on WASM',first);
         modelPromise=(async()=>{
           const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
           env.allowLocalModels=false;env.useBrowserCache=true;
-          captioner=await pipeline('image-text-to-text','onnx-community/SmolVLM-256M-Instruct',{dtype:'q4',device:'wasm'});
+          captioner=await pipeline('image-text-to-text','HuggingFaceTB/SmolVLM-256M-Instruct',{dtype:'q4',device:'wasm'});
           return captioner;
         })();
         return modelPromise;
@@ -81,7 +81,7 @@
     async function analyseOne(f,prompt){
       const url=URL.createObjectURL(f);
       try{
-        const output=await captioner([{role:'user',content:[{type:'image',path:url},{type:'text',text:prompt||'Describe the image in detail. If it contains food, identify visible foods and estimate portions cautiously.'}]}],{max_new_tokens:420});
+        const output=await captioner([{role:'user',content:[{type:'image',url:url},{type:'text',text:prompt||'Describe the image in detail. If it contains food, identify visible foods and estimate portions cautiously.'}]}],{max_new_tokens:420});
         return output?.[0]?.generated_text||output?.generated_text||JSON.stringify(output);
       }finally{URL.revokeObjectURL(url)}
     }
