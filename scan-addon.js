@@ -28,7 +28,7 @@
     page.innerHTML=`
       <div class="card">
         <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Free, on-device food estimates. Your images stay on this device.</div></div><span class="pill">Local AI</span></div>
-        <div class="notice" style="margin-top:12px">First scan downloads a compact model (about 150 MB) and caches it in this browser. Later scans reuse it. Requires a WebGPU-capable browser and internet for the first download.</div>
+        <div class="notice" style="margin-top:12px">First scan downloads the on-device model once. Later scans reuse it. Requires a compatible browser and internet for the first download.</div>
       </div>
       <div class="scan-shell">
         <div class="card">
@@ -66,7 +66,7 @@
     el('scanClear').onclick=()=>{files=[];previews();el('scanResults').classList.add('hidden');el('scanResultText').textContent='';results=[]};
     function ensureWorker(){
       if(worker)return worker;
-      worker=new Worker('./scan-worker.js?v=1',{type:'module'});
+      worker=new Worker('./scan-worker.js?v=2',{type:'module'});
       worker.onmessage=e=>{
         const d=e.data||{};
         if(d.type==='status')status(d.message,true);
