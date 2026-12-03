@@ -1,4 +1,4 @@
-/* Lyse Scan — local, browser-side vision assistant. No image uploads to a server. */
+/* Lyse Scan — local browser vision model. Images are processed on-device. */
 (() => {
   const css = `
   .scan-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
@@ -12,6 +12,8 @@
   .scan-textarea{min-height:130px;resize:vertical}
   .scan-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .scan-spinner{width:15px;height:15px;border:2px solid #dbe3ef;border-top-color:#0b1630;border-radius:50%;animation:scanSpin .8s linear infinite}
+  .scan-progress{height:6px;background:#e8edf5;border-radius:99px;overflow:hidden;margin-top:8px}
+  .scan-progress>i{display:block;height:100%;width:0;background:#475f91;transition:width .2s}
   @keyframes scanSpin{to{transform:rotate(360deg)}}
   @media(min-width:760px){.scan-shell{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
   `;
@@ -25,85 +27,79 @@
     const page=document.createElement('section');page.id='scanPage';page.className='page';
     page.innerHTML=`
       <div class="card">
-        <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Private, on-device image understanding. Your images stay on this device.</div></div><span class="pill">Local AI</span></div>
-        <div class="notice" style="margin-top:12px">The vision model runs in your browser. It downloads once and is cached by your browser. No API key, subscription, scan quota or image upload is used. First load needs internet; ongoing speed depends on your device.</div>
+        <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Private, on-device food analysis. Your images are not uploaded.</div></div><span class="pill">Local AI</span></div>
+        <div class="notice" style="margin-top:12px">First scan downloads a compact model (about 150 MB) and caches it in this browser. Later scans reuse it. Requires a WebGPU-capable browser and internet for the first download.</div>
       </div>
       <div class="scan-shell">
         <div class="card">
           <h3>1. Add images</h3>
           <input id="scanFiles" class="hidden" type="file" accept="image/*" multiple>
-          <div id="scanDrop" class="scan-drop" role="button" tabindex="0"><div style="font-size:28px">＋</div><b>Choose or drop images here</b><div class="muted" style="margin-top:5px">Select as many images as you want. No app-imposed image count.</div></div>
+          <div id="scanDrop" class="scan-drop" role="button" tabindex="0"><div style="font-size:28px">＋</div><b>Choose or drop images here</b><div class="muted" style="margin-top:5px">Select multiple images. No Lyse image-count limit.</div></div>
           <div id="scanPreviews" class="scan-preview-grid"></div>
           <div class="row between" style="margin-top:12px"><span id="scanCount" class="muted">No images selected</span><button id="scanClear" class="btn alt" type="button">Clear images</button></div>
         </div>
         <div class="card">
-          <h3>2. What should Lyse look for?</h3>
-          <label for="scanPrompt">Description / instructions</label>
-          <textarea id="scanPrompt" class="input scan-textarea" placeholder="Describe what you want analysed. For food: identify each visible item, estimate portions, and explain any uncertainty. You can write as much as you need."></textarea>
-          <div class="muted">No character limit is imposed by Lyse. Very long prompts may be slower or be truncated internally by the model.</div>
+          <h3>2. Description</h3>
+          <label for="scanPrompt">What should Lyse know about this meal?</label>
+          <textarea id="scanPrompt" class="input scan-textarea" placeholder="E.g. homemade air-fried potatoes, one whole egg, mixed vegetables and lamb. The two large pieces are mostly bone."></textarea>
           <button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse</button>
-          <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">AI model not loaded yet.</div>
+          <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Model loads when you run your first scan.</div>
+          <div id="scanProgress" class="scan-progress hidden"><i></i></div>
         </div>
       </div>
-      <div id="scanResults" class="card hidden"><div class="section-title"><h3 style="margin:0">Analysis</h3><button id="scanCopy" class="btn alt" type="button">Copy result</button></div><div id="scanResultText" class="scan-output" style="margin-top:12px"></div></div>
+      <div id="scanResults" class="card hidden"><div class="section-title"><h3 style="margin:0">Ingredient breakdown</h3><button id="scanCopy" class="btn alt" type="button">Copy result</button></div><div id="scanResultText" class="scan-output" style="margin-top:12px"></div></div>
     `;
     document.querySelector('.wrap').appendChild(page);
-    let files=[],modelPromise=null,captioner=null;
+    let files=[],worker=null,busy=false,results=[];
     const el=id=>document.getElementById(id);
-    function status(t,busy=false){el('scanStatus').innerHTML=(busy?'<span class="scan-spinner"></span>':'')+t}
-    function previews(){el('scanPreviews').innerHTML='';files.forEach((f,i)=>{const u=URL.createObjectURL(f),card=document.createElement('div');card.className='scan-preview';card.innerHTML='<img alt=""><button type="button" aria-label="Remove image">×</button>';card.querySelector('img').src=u;card.querySelector('button').onclick=()=>{files.splice(i,1);previews()};el('scanPreviews').appendChild(card)});el('scanCount').textContent=files.length?files.length+' image'+(files.length===1?'':'s')+' selected':'No images selected'}
+    function status(t,loading=false){el('scanStatus').innerHTML=(loading?'<span class="scan-spinner"></span>':'')+t}
+    function previews(){
+      el('scanPreviews').innerHTML='';
+      files.forEach((f,i)=>{const u=URL.createObjectURL(f),card=document.createElement('div');card.className='scan-preview';card.innerHTML='<img alt=""><button type="button" aria-label="Remove image">×</button>';card.querySelector('img').src=u;card.querySelector('button').onclick=()=>{URL.revokeObjectURL(u);files.splice(i,1);previews()};el('scanPreviews').appendChild(card)});
+      el('scanCount').textContent=files.length?files.length+' image'+(files.length===1?'':'s')+' selected':'No images selected';
+    }
     function addFiles(list){for(const f of list){if(f.type&&f.type.startsWith('image/'))files.push(f)}previews()}
     const input=el('scanFiles'),drop=el('scanDrop');
     drop.onclick=()=>input.click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}};
     input.onchange=()=>{addFiles(input.files);input.value=''};
     drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};drop.ondragleave=()=>drop.classList.remove('drag');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');addFiles(e.dataTransfer.files)};
-    el('scanClear').onclick=()=>{files=[];previews();el('scanResults').classList.add('hidden')};
-    async function getModel(){
-      if(modelPromise)return modelPromise;
-      modelPromise=(async()=>{
-        status('Downloading the local vision model. This is a one-time browser cache download…',true);
-        const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-        env.allowLocalModels=false;env.useBrowserCache=true;
-        captioner=await pipeline('image-to-text','Xenova/vit-gpt2-image-captioning',{device:'webgpu'});
-        return captioner;
-      })().catch(async first=>{
-        console.warn('WebGPU model load failed; retrying on WASM',first);
-        modelPromise=(async()=>{
-          const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-          env.allowLocalModels=false;env.useBrowserCache=true;
-          captioner=await pipeline('image-to-text','Xenova/vit-gpt2-image-captioning',{device:'wasm'});
-          return captioner;
-        })();
-        return modelPromise;
-      });
-      return modelPromise;
-    }
-    async function analyseOne(f,prompt){
-      const url=URL.createObjectURL(f);
-      try{
-        const output=await captioner(url,{max_new_tokens:80});
-        const caption=output?.[0]?.generated_text||output?.generated_text||'No caption returned.';
-        return 'Image caption: '+caption+'\\n\\nNote: this lightweight local model supports image captioning, not instruction-following or reliable per-ingredient nutrition extraction.';
-      }finally{URL.revokeObjectURL(url)}
-    }
-    el('scanAnalyse').onclick=async()=>{
-      if(!files.length){status('Add at least one image first.');return}
-      const btn=el('scanAnalyse'),prompt=el('scanPrompt').value.trim();btn.disabled=true;btn.textContent='Analysing…';el('scanResults').classList.remove('hidden');el('scanResultText').textContent='';
-      try{
-        await getModel();
-        let results=[];
-        for(let i=0;i<files.length;i++){
-          status('Analysing image '+(i+1)+' of '+files.length+'…',true);
-          results.push('IMAGE '+(i+1)+' — '+files[i].name+'\n'+await analyseOne(files[i],prompt));
+    el('scanClear').onclick=()=>{files=[];previews();el('scanResults').classList.add('hidden');el('scanResultText').textContent='';results=[]};
+    function ensureWorker(){
+      if(worker)return worker;
+      worker=new Worker('./scan-worker.js?v=1',{type:'module'});
+      worker.onmessage=e=>{
+        const d=e.data||{};
+        if(d.type==='status')status(d.message,true);
+        if(d.type==='progress'){
+          const p=el('scanProgress');p.classList.remove('hidden');
+          const bar=p.querySelector('i');
+          if(typeof d.progress==='number'){bar.style.width=Math.max(0,Math.min(100,d.progress))+'%';status('Downloading local model… '+Math.round(d.progress)+'%',true)}
+          else status(d.name?'Loading '+d.name.split('/').pop()+'…':'Preparing local model…',true);
         }
-        el('scanResultText').textContent=results.join('\n\n────────────────────\n\n');
-        status('Finished. All processing was performed locally in this browser.');
-      }catch(e){console.error(e);status('Could not load or run the local model: '+(e.message||e)+'. Try a current Chrome/Edge browser with WebGPU enabled, or reload and retry.')}
-      finally{btn.disabled=false;btn.textContent='Analyse'}
+        if(d.type==='ready'){el('scanProgress').classList.add('hidden');status('Local AI ready.')}
+        if(d.type==='result'){
+          results[d.index-1]=d.text;
+          const display=results.map((v,i)=>'IMAGE '+(i+1)+'\n'+(v||'')).join('\n\n────────────────────\n\n');
+          el('scanResultText').textContent=display;
+          if(d.index===files.length){el('scanProgress').classList.add('hidden');status('Finished. Check the ingredient portions and estimates before saving.');busy=false;el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse'}
+          else {const next=d.index;worker.postMessage({type:'analyse',file:files[next],prompt:el('scanPrompt').value,index:next+1,total:files.length})}
+        }
+        if(d.type==='error'){
+          el('scanProgress').classList.add('hidden');status('Scan failed: '+d.message);busy=false;el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse';
+        }
+      };
+      worker.onerror=e=>{el('scanProgress').classList.add('hidden');status('Local AI worker error: '+(e.message||'Unknown error'));busy=false;el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse'};
+      return worker;
+    }
+    el('scanAnalyse').onclick=()=>{
+      if(busy)return;
+      if(!files.length){status('Add at least one image first.');return}
+      if(!navigator.gpu){status('WebGPU is not available. Please use the latest Chrome or Edge with hardware acceleration enabled. Lyse will not switch to slow CPU mode.');return}
+      busy=true;results=[];el('scanResultText').textContent='';el('scanResults').classList.remove('hidden');el('scanAnalyse').disabled=true;el('scanAnalyse').textContent='Loading…';status('Starting local AI…',true);el('scanProgress').classList.remove('hidden');el('scanProgress').querySelector('i').style.width='0%';
+      ensureWorker().postMessage({type:'analyse',file:files[0],prompt:el('scanPrompt').value,index:1,total:files.length});
     };
-    el('scanCopy').onclick=()=>navigator.clipboard?.writeText(el('scanResultText').textContent).then(()=>status('Copied analysis to clipboard.')).catch(()=>status('Clipboard access was blocked by this browser.'));
+    el('scanCopy').onclick=()=>navigator.clipboard?.writeText(el('scanResultText').textContent).then(()=>status('Copied result to clipboard.')).catch(()=>status('Clipboard access was blocked by this browser.'));
     tab.onclick=()=>{tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===tab));document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));page.classList.add('on')};
-    // Keep existing navigation behaviour intact for all original tabs.
     tabs.querySelectorAll('button:not([data-p="scan"])').forEach(b=>{const old=b.onclick;b.onclick=()=>{if(old)old.call(b);else{tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));const target=document.getElementById(b.dataset.p==='foods'?'foodsPage':b.dataset.p);target?.classList.add('on');if(b.dataset.p==='progress')setTimeout(()=>window.charts?.(),50)}}});
     previews();
   }
