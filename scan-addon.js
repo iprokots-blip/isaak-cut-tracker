@@ -1,6 +1,9 @@
-/* Lyse Scan — local browser vision model. Images are processed on-device. */
+/* Lyse Scan — hosted vision AI. The browser only prepares images; inference runs remotely. */
 (() => {
-  const css = `
+  const API_URL = "https://jlmqnvyznyaoapjkyjmj.supabase.co/functions/v1/lyse-scan";
+  const SUPABASE_KEY = "sb_publishable_gKNmo1rAdNZfg_BWGCehxQ_qfaoD3nj";
+  const BATCH_SIZE = 4;
+  const css = \`
   .scan-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
   .scan-drop{border:2px dashed #cbd5e1;border-radius:14px;padding:22px 14px;text-align:center;background:#f8fafc;cursor:pointer}
   .scan-drop.drag{border-color:#475f91;background:#eef2ff}
@@ -14,27 +17,33 @@
   .scan-spinner{width:15px;height:15px;border:2px solid #dbe3ef;border-top-color:#0b1630;border-radius:50%;animation:scanSpin .8s linear infinite}
   .scan-progress{height:6px;background:#e8edf5;border-radius:99px;overflow:hidden;margin-top:8px}
   .scan-progress>i{display:block;height:100%;width:0;background:#475f91;transition:width .2s}
+  .scan-quota{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .scan-quota strong{font-size:14px;color:#0b1630}
   @keyframes scanSpin{to{transform:rotate(360deg)}}
   @media(min-width:760px){.scan-shell{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-  `;
+  \`;
   const style=document.createElement('style');style.textContent=css;document.head.appendChild(style);
+
   function install(){
     if(!document.querySelector('.tabs')||document.getElementById('scanPage'))return;
     const tabs=document.querySelector('.tabs');
     const foodsTab=tabs.querySelector('[data-p="foods"]');
+    if(!foodsTab)return;
     const tab=document.createElement('button');tab.type='button';tab.dataset.p='scan';tab.textContent='Scan';
     foodsTab.insertAdjacentElement('afterend',tab);
+
     const page=document.createElement('section');page.id='scanPage';page.className='page';
-    page.innerHTML=`
+    page.innerHTML=\\\`
       <div class="card">
-        <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Free, on-device food estimates. Your images stay on this device.</div></div><span class="pill">Local AI</span></div>
-        <div class="notice" style="margin-top:12px">First scan downloads the on-device model once. Later scans reuse it. Requires a compatible browser and internet for the first download.</div>
+        <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Hosted AI food estimates · works on iPhone, Android and desktop</div></div><span class="pill">Free AI</span></div>
+        <div class="notice" style="margin-top:12px">No model download or special graphics support needed. Photos are sent securely to the AI provider for analysis and are not saved by Lyse.</div>
+        <div id="scanQuota" class="notice scan-quota"><span>Checking today's free AI allowance…</span></div>
       </div>
       <div class="scan-shell">
         <div class="card">
           <h3>1. Add images</h3>
           <input id="scanFiles" class="hidden" type="file" accept="image/*" multiple>
-          <div id="scanDrop" class="scan-drop" role="button" tabindex="0"><div style="font-size:28px">＋</div><b>Choose or drop images here</b><div class="muted" style="margin-top:5px">Select multiple images. No Lyse image-count limit.</div></div>
+          <div id="scanDrop" class="scan-drop" role="button" tabindex="0"><div style="font-size:28px">＋</div><b>Choose or drop images here</b><div class="muted" style="margin-top:5px">Select as many images as you need. Lyse processes them in batches.</div></div>
           <div id="scanPreviews" class="scan-preview-grid"></div>
           <div class="row between" style="margin-top:12px"><span id="scanCount" class="muted">No images selected</span><button id="scanClear" class="btn alt" type="button">Clear images</button></div>
         </div>
@@ -42,66 +51,185 @@
           <h3>2. Description</h3>
           <label for="scanPrompt">Meal notes (optional)</label>
           <textarea id="scanPrompt" class="input scan-textarea" placeholder="E.g. homemade air-fried potatoes, one whole egg, mixed vegetables and lamb. The two large pieces are mostly bone."></textarea>
-          <button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse</button>
-          <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Model loads when you run your first scan.</div>
+          <button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse meal</button>
+          <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Ready when you are.</div>
           <div id="scanProgress" class="scan-progress hidden"><i></i></div>
         </div>
       </div>
       <div id="scanResults" class="card hidden"><div class="section-title"><h3 style="margin:0">Ingredient breakdown</h3><button id="scanCopy" class="btn alt" type="button">Copy result</button></div><div id="scanResultText" class="scan-output" style="margin-top:12px"></div></div>
-    `;
+    \\\`;
     document.querySelector('.wrap').appendChild(page);
-    let files=[],worker=null,busy=false,results=[];
+
+    let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null;
     const el=id=>document.getElementById(id);
     function status(t,loading=false){el('scanStatus').innerHTML=(loading?'<span class="scan-spinner"></span>':'')+t}
+    function token(){try{return typeof session!=="undefined" ? session?.access_token : null}catch{return null}}
+    function updateQuota(q){
+      if(!q||!Number.isFinite(Number(q.remaining))||!Number.isFinite(Number(q.limit)))return;
+      resetAt=q.resetAt||null;
+      const remaining=Math.max(0,Number(q.remaining)),limit=Number(q.limit),used=Number(q.used??(limit-remaining));
+      renderQuota(remaining,limit,used);
+      if(quotaTimer)clearInterval(quotaTimer);
+      quotaTimer=setInterval(()=>renderQuota(remaining,limit,used),1000);
+    }
+    function renderQuota(remaining,limit,used){
+      let resetText='Resets at midnight UTC';
+      if(resetAt){
+        const ms=Math.max(0,new Date(resetAt).getTime()-Date.now());
+        const hh=Math.floor(ms/3600000),mm=Math.floor((ms%3600000)/60000),ss=Math.floor((ms%60000)/1000);
+        resetText='Resets in '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+      }
+      el('scanQuota').innerHTML='<strong>'+remaining+' / '+limit+' free AI requests left today</strong><span class="small">'+used+' used · '+resetText+'</span>';
+      el('scanAnalyse').disabled=busy||remaining<=0;
+      if(remaining<=0&&!busy)status('Daily free AI allowance used. It resets at midnight UTC.');
+    }
+    async function api(body,signal){
+      const access=token();
+      if(!access)throw new Error('Please sign in to Lyse before using Scan.');
+      let response;
+      try{
+        response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+access},body:JSON.stringify(body),signal});
+      }catch(e){
+        if(e?.name==='AbortError')throw e;
+        throw new Error('Could not reach Lyse Scan. Check your internet connection and try again.');
+      }
+      const data=await response.json().catch(()=>({}));
+      if(data?.quota)updateQuota(data.quota);
+      if(!response.ok)throw new Error(data?.error||('Scan request failed ('+response.status+').'));
+      return data;
+    }
+    async function refreshQuota(){
+      if(!token()){el('scanQuota').textContent='Sign in to see your daily AI allowance.';return}
+      try{await api({action:'quota'})}
+      catch(e){el('scanQuota').textContent=e.message||'Daily AI allowance could not be loaded.'}
+    }
     function previews(){
       el('scanPreviews').innerHTML='';
-      files.forEach((f,i)=>{const u=URL.createObjectURL(f),card=document.createElement('div');card.className='scan-preview';card.innerHTML='<img alt=""><button type="button" aria-label="Remove image">×</button>';card.querySelector('img').src=u;card.querySelector('button').onclick=()=>{URL.revokeObjectURL(u);files.splice(i,1);previews()};el('scanPreviews').appendChild(card)});
+      files.forEach((f,i)=>{
+        const u=URL.createObjectURL(f),card=document.createElement('div');card.className='scan-preview';
+        card.innerHTML='<img alt=""><button type="button" aria-label="Remove image">×</button>';
+        card.querySelector('img').src=u;
+        card.querySelector('button').onclick=()=>{URL.revokeObjectURL(u);files.splice(i,1);previews()};
+        el('scanPreviews').appendChild(card);
+      });
       el('scanCount').textContent=files.length?files.length+' image'+(files.length===1?'':'s')+' selected':'No images selected';
     }
-    function addFiles(list){for(const f of list){if(f.type&&f.type.startsWith('image/'))files.push(f)}previews()}
+    function addFiles(list){for(const f of Array.from(list||[])){if(f.type&&f.type.startsWith('image/'))files.push(f)}previews()}
     const input=el('scanFiles'),drop=el('scanDrop');
-    drop.onclick=()=>input.click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}};
+    drop.onclick=()=>input.click();
+    drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}};
     input.onchange=()=>{addFiles(input.files);input.value=''};
-    drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};drop.ondragleave=()=>drop.classList.remove('drag');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');addFiles(e.dataTransfer.files)};
-    el('scanClear').onclick=()=>{files=[];previews();el('scanResults').classList.add('hidden');el('scanResultText').textContent='';results=[]};
-    function ensureWorker(){
-      if(worker)return worker;
-      worker=new Worker('./scan-worker.js?v=2',{type:'module'});
-      worker.onmessage=e=>{
-        const d=e.data||{};
-        if(d.type==='status')status(d.message,true);
-        if(d.type==='progress'){
-          const p=el('scanProgress');p.classList.remove('hidden');
-          const bar=p.querySelector('i');
-          if(typeof d.progress==='number'){bar.style.width=Math.max(0,Math.min(100,d.progress))+'%';status('Downloading local model… '+Math.round(d.progress)+'%',true)}
-          else status(d.name?'Loading '+d.name.split('/').pop()+'…':'Preparing local model…',true);
-        }
-        if(d.type==='ready'){el('scanProgress').classList.add('hidden');status('Local AI ready.')}
-        if(d.type==='result'){
-          results[d.index-1]=d.text;
-          const display=results.map((v,i)=>'IMAGE '+(i+1)+'\n'+(v||'')).join('\n\n────────────────────\n\n');
-          el('scanResultText').textContent=display;
-          if(d.index===files.length){el('scanProgress').classList.add('hidden');status('Finished. Check the ingredient portions and estimates before saving.');busy=false;el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse'}
-          else {const next=d.index;worker.postMessage({type:'analyse',file:files[next],prompt:el('scanPrompt').value,index:next+1,total:files.length})}
-        }
-        if(d.type==='error'){
-          el('scanProgress').classList.add('hidden');status('Scan failed: '+d.message);busy=false;el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse';
-        }
-      };
-      worker.onerror=e=>{el('scanProgress').classList.add('hidden');status('Local AI worker error: '+(e.message||'Unknown error'));busy=false;el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse'};
-      return worker;
+    drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};
+    drop.ondragleave=()=>drop.classList.remove('drag');
+    drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');addFiles(e.dataTransfer.files)};
+
+    function cancelRun(){
+      runNumber++;
+      if(activeController){activeController.abort();activeController=null}
+      busy=false;
+      el('scanAnalyse').disabled=false;
+      el('scanAnalyse').textContent='Analyse meal';
+      el('scanProgress').classList.add('hidden');
     }
-    el('scanAnalyse').onclick=()=>{
+    el('scanClear').onclick=()=>{
+      cancelRun();files=[];previews();el('scanResults').classList.add('hidden');el('scanResultText').textContent='';
+      if(quotaTimer)clearInterval(quotaTimer);
+      refreshQuota();
+    };
+
+    async function prepareImage(file){
+      const objectUrl=URL.createObjectURL(file);
+      try{
+        const img=new Image();
+        await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('A photo could not be opened on this device. Try a JPG or PNG version.'));img.src=objectUrl});
+        const maxEdge=960,scale=Math.min(1,maxEdge/Math.max(img.naturalWidth,img.naturalHeight));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        const ctx=canvas.getContext('2d');
+        if(!ctx)throw new Error('This browser could not prepare the image.');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Image compression failed. Please try another photo.')),'image/jpeg',0.74));
+        return await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(new Error('The prepared image could not be read.'));
+          reader.readAsDataURL(blob);
+        });
+      }finally{URL.revokeObjectURL(objectUrl)}
+    }
+
+    el('scanAnalyse').onclick=async()=>{
       if(busy)return;
       if(!files.length){status('Add at least one image first.');return}
-      if(!navigator.gpu){status('WebGPU is not available. Please use the latest Chrome or Edge with hardware acceleration enabled. Lyse will not switch to slow CPU mode.');return}
-      busy=true;results=[];el('scanResultText').textContent='';el('scanResults').classList.remove('hidden');el('scanAnalyse').disabled=true;el('scanAnalyse').textContent='Loading…';status('Starting local AI…',true);el('scanProgress').classList.remove('hidden');el('scanProgress').querySelector('i').style.width='0%';
-      ensureWorker().postMessage({type:'analyse',file:files[0],prompt:el('scanPrompt').value,index:1,total:files.length});
+      if(!token()){status('Please sign in to Lyse before scanning.');return}
+      busy=true;const thisRun=++runNumber;const chosen=files.slice();let ingredients=[];
+      el('scanResults').classList.remove('hidden');el('scanResultText').textContent='';
+      el('scanAnalyse').disabled=true;el('scanAnalyse').textContent='Analysing…';
+      el('scanProgress').classList.remove('hidden');el('scanProgress').querySelector('i').style.width='0%';
+      const totalBatches=Math.ceil(chosen.length/BATCH_SIZE);
+      try{
+        for(let offset=0;offset<chosen.length;offset+=BATCH_SIZE){
+          if(thisRun!==runNumber)return;
+          const batch=chosen.slice(offset,offset+BATCH_SIZE),batchNo=Math.floor(offset/BATCH_SIZE)+1;
+          status('Preparing images '+(offset+1)+'–'+(offset+batch.length)+' of '+chosen.length+'…',true);
+          const imageData=await Promise.all(batch.map(prepareImage));
+          if(thisRun!==runNumber)return;
+          activeController=new AbortController();
+          status('AI analysing batch '+batchNo+' of '+totalBatches+'…',true);
+          const data=await api({action:'analyse',images:imageData,notes:el('scanPrompt').value},activeController.signal);
+          activeController=null;
+          if(thisRun!==runNumber)return;
+          ingredients=ingredients.concat(Array.isArray(data.ingredients)?data.ingredients:[]);
+          el('scanResultText').textContent=JSON.stringify({ingredients});
+          const completed=Math.min(offset+batch.length,chosen.length);
+          el('scanProgress').querySelector('i').style.width=(completed/chosen.length*100)+'%';
+          status('Analysed '+completed+' of '+chosen.length+' images · '+batchNo+' of '+totalBatches+' requests used.');
+          if(data.quota&&Number(data.quota.remaining)<=0&&completed<chosen.length){
+            status('Daily allowance reached. Partial results are ready to review.');
+            break;
+          }
+        }
+        if(thisRun===runNumber){
+          el('scanProgress').classList.add('hidden');
+          if(ingredients.length)status('Finished. Check the ingredient portions and estimates before saving.');
+          else status('The AI could not identify separate food components. Try another photo or add more meal notes.');
+        }
+      }catch(e){
+        if(thisRun===runNumber&&e?.name!=='AbortError'){
+          el('scanProgress').classList.add('hidden');
+          status((ingredients.length?'Partial results saved below. ':'')+(e?.message||'Scan failed. Please try again.'));
+          if(!ingredients.length)el('scanResults').classList.remove('hidden');
+        }
+      }finally{
+        if(thisRun===runNumber){
+          busy=false;activeController=null;
+          el('scanAnalyse').disabled=false;el('scanAnalyse').textContent='Analyse meal';
+        }
+      }
     };
     el('scanCopy').onclick=()=>navigator.clipboard?.writeText(el('scanResultText').textContent).then(()=>status('Copied result to clipboard.')).catch(()=>status('Clipboard access was blocked by this browser.'));
-    tab.onclick=()=>{tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===tab));document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));page.classList.add('on')};
-    tabs.querySelectorAll('button:not([data-p="scan"])').forEach(b=>{const old=b.onclick;b.onclick=()=>{if(old)old.call(b);else{tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));const target=document.getElementById(b.dataset.p==='foods'?'foodsPage':b.dataset.p);target?.classList.add('on');if(b.dataset.p==='progress')setTimeout(()=>window.charts?.(),50)}}});
+    tab.onclick=()=>{
+      tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===tab));
+      document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+      page.classList.add('on');refreshQuota();
+    };
+    tabs.querySelectorAll('button:not([data-p="scan"])').forEach(b=>{
+      const old=b.onclick;
+      b.onclick=()=>{
+        if(old)old.call(b);
+        else{
+          tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+          document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+          const target=document.getElementById(b.dataset.p==='foods'?'foodsPage':b.dataset.p);
+          target?.classList.add('on');
+          if(b.dataset.p==='progress')setTimeout(()=>window.charts?.(),50);
+        }
+      };
+    });
     previews();
+    refreshQuota();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
