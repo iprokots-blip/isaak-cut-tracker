@@ -18,7 +18,7 @@
 <div id="auth" class="auth"><div class="authbox"><h2>Lyse</h2><p class="muted">Use the same account on your phone and laptop. Everything syncs automatically.</p><label>Email</label><input id="email" class="input" type="email" autocomplete="email"><label>Password</label><input id="pass" class="input" type="password" autocomplete="current-password"><div id="amsg" class="notice" style="margin:10px 0">First time? Create an account, then use the same login everywhere.</div><div class="row"><button id="signin" class="btn" type="button">Sign in</button><button id="signup" class="btn alt" type="button">Create account</button></div></div></div>
 <div class="wrap">
 <div class="top"><div><h1>Lyse</h1><div class="muted">Melbourne time · live synced across devices</div></div><div class="row"><span id="sync" class="pill">Offline</span><button id="signout" class="btn alt hidden" type="button">Sign out</button></div></div>
-<div class="tabs"><button data-p="today" class="on" type="button">Today</button><button data-p="foods" type="button">Foods</button><button data-p="progress" type="button">Progress</button><button data-p="targets" type="button">Targets</button></div>
+<div class="tabs"><button data-p="today" class="on" type="button">Today</button><button data-p="foods" type="button">Foods</button><button data-p="scan" type="button">Scan</button><button data-p="progress" type="button">Progress</button><button data-p="targets" type="button">Targets</button></div>
 <section id="today" class="page on">
 <div class="row between"><div><b id="dateText"></b><div class="muted">Dates use Australia/Melbourne time. You can still move backward or forward.</div></div><input id="date" class="input" type="date" style="width:auto"></div>
 <div id="kpis" class="grid g4" style="margin-top:12px"></div>
@@ -127,7 +127,7 @@ let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='un
 <script src="./library-additions.js?v=1"></script>
 <script src="./target-editor.js?v=1"></script>
 <script src="./goal-colors.js?v=2"></script>
-<script src="./scan-addon.js?v=10"></script>
+<script src="./scan-addon.js?v=11"></script>
 <script src="./scan-actions.js?v=2"></script>
 </body>
 </html>
