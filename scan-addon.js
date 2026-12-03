@@ -29,8 +29,8 @@
     const tabs=document.querySelector('.tabs');
     const foodsTab=tabs.querySelector('[data-p="foods"]');
     if(!foodsTab)return;
-    const tab=document.createElement('button');tab.type='button';tab.dataset.p='scan';tab.textContent='Scan';
-    foodsTab.insertAdjacentElement('afterend',tab);
+    let tab=tabs.querySelector('[data-p="scan"]');
+    if(!tab){tab=document.createElement('button');tab.type='button';tab.dataset.p='scan';tab.textContent='Scan';foodsTab.insertAdjacentElement('afterend',tab);}
 
     const page=document.createElement('section');page.id='scanPage';page.className='page';
     page.innerHTML=`
