@@ -36,7 +36,7 @@
     page.innerHTML=\\\`
       <div class="card">
         <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Hosted AI food estimates · works on iPhone, Android and desktop</div></div><span class="pill">Free AI</span></div>
-        <div class="notice" style="margin-top:12px">No model download or special graphics support needed. Photos are sent securely to the AI provider for analysis and are not saved by Lyse.</div>
+        <div class="notice" style="margin-top:12px">No model download or special graphics support needed. Photos and notes are sent securely to OpenRouter and its NVIDIA AI provider for analysis. Lyse does not add photos to your food diary.</div>
         <div id="scanQuota" class="notice scan-quota"><span>Checking today's free AI allowance…</span></div>
       </div>
       <div class="scan-shell">
