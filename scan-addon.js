@@ -3,7 +3,7 @@
   const API_URL = "https://jlmqnvyznyaoapjkyjmj.supabase.co/functions/v1/lyse-scan";
   const SUPABASE_KEY = "sb_publishable_gKNmo1rAdNZfg_BWGCehxQ_qfaoD3nj";
   const BATCH_SIZE = 4;
-  const css = \`
+  const css = `
   .scan-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
   .scan-drop{border:2px dashed #cbd5e1;border-radius:14px;padding:22px 14px;text-align:center;background:#f8fafc;cursor:pointer}
   .scan-drop.drag{border-color:#475f91;background:#eef2ff}
@@ -21,7 +21,7 @@
   .scan-quota strong{font-size:14px;color:#0b1630}
   @keyframes scanSpin{to{transform:rotate(360deg)}}
   @media(min-width:760px){.scan-shell{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-  \`;
+  `;
   const style=document.createElement('style');style.textContent=css;document.head.appendChild(style);
 
   function install(){
@@ -33,7 +33,7 @@
     foodsTab.insertAdjacentElement('afterend',tab);
 
     const page=document.createElement('section');page.id='scanPage';page.className='page';
-    page.innerHTML=\\\`
+    page.innerHTML=`
       <div class="card">
         <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Hosted AI food estimates · works on iPhone, Android and desktop</div></div><span class="pill">Free AI</span></div>
         <div class="notice" style="margin-top:12px">No model download or special graphics support needed. Photos and notes are sent securely to OpenRouter and its NVIDIA AI provider for analysis. Lyse does not add photos to your food diary.</div>
@@ -57,7 +57,7 @@
         </div>
       </div>
       <div id="scanResults" class="card hidden"><div class="section-title"><h3 style="margin:0">Ingredient breakdown</h3><button id="scanCopy" class="btn alt" type="button">Copy result</button></div><div id="scanResultText" class="scan-output" style="margin-top:12px"></div></div>
-    \\\`;
+    `;
     document.querySelector('.wrap').appendChild(page);
 
     let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null,quotaRemaining=null,previewUrls=[];
