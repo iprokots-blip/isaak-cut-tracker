@@ -11,6 +11,17 @@
       fat:8,
       category:'Cafe / Drinks',
       source:'Estimated cafe item — full cream milk, no syrup'
+    },
+    {
+      id:'f_20261214_zooper_dooper_original_70ml',
+      name:'Zooper Dooper — Original (70 mL)',
+      serving:'1 icy pole (70 mL)',
+      calories:43,
+      protein:0,
+      carbs:11.3,
+      fat:0,
+      category:'Snacks / Frozen',
+      source:'Nutrition information — classic 70 mL Zooper Dooper'
     }
   ];
 
