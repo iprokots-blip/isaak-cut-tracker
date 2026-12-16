@@ -2,6 +2,28 @@
 (function(){
   const additions=[
     {
+      id:'f_20261217_zooper_dooper_summer_carnival_70ml',
+      name:'Zooper Dooper — Summer Carnival (70 mL)',
+      serving:'1 icy pole (70 mL)',
+      calories:43,
+      protein:0,
+      carbs:11.3,
+      fat:0,
+      category:'Snacks / Frozen',
+      source:'Woolworths nutrition information — 70 mL serving'
+    },
+    {
+      id:'f_20261217_small_fresh_apricot_30g',
+      name:'Small Apricot — Fresh (~30 g)',
+      serving:'1 small apricot (~30 g)',
+      calories:11,
+      protein:0.2,
+      carbs:1.8,
+      fat:0.1,
+      category:'Fruit',
+      source:'CalorieKing Australia — small 30 g raw apricot'
+    },
+    {
       id:'f_20260821_waterfront_pantry_iced_latte_small',
       name:'Waterfront Pantry Iced Latte — Small',
       serving:'1 small',
