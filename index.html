@@ -148,7 +148,7 @@ renderTargets=function(){const t=target(),s=state.settings;$('gw').value=s.goalW
 charts=function(){let ds=[],w=[],cal=[];for(let i=29;i>=0;i--){let d=addMel(melToday(),-i);ds.push(d);w.push(state.weights?.[d]?.weight??NaN);cal.push(totals(d).k||NaN)}let t=target();line('wc',w,ds.map(d=>{let total=Math.max(1,daysMel(state.settings.startDate,state.settings.goalDate)),p=clamp(daysMel(state.settings.startDate,d)/total,0,1);return state.settings.startWeight+(state.settings.goalWeight-state.settings.startWeight)*p}));line('cc',cal,ds.map(()=>t.cal));renderProgressExtras()};
 renderAll=function(){renderToday();renderFoods();renderTargets();renderProgressExtras();if($('progress').classList.contains('on'))charts()};
 
-$('savecheck').onclick=()=>{const d=state.selectedDate||melToday(),w=+$('weight').value;if(w)state.weights[d]={weight:w,note:''};else delete state.weights[d];state.activities=state.activities||{};state.activities[d]={steps:+$('steps').value||0,workout:$('workout').value,minutes:+$('mins').value||0,intensity:$('intensity').value||'Moderate'};save();renderAll();const m=$('checkmsg');m.textContent=`Check-in saved. Targets recalculated from ${num(weight(melToday()),1)} kg and syncing.`;m.classList.remove('hidden');clearTimeout(window.__checkMsgTimer);window.__checkMsgTimer=setTimeout(()=>m.classList.add('hidden'),3000)};
+$('savecheck').onclick=()=>{const d=state.selectedDate||melToday(),w=+$('weight').value;if(w)state.weights[d]={weight:w,note:''};else delete state.weights[d];state.activities=state.activities||{};state.activities[d]={steps:$('steps').value===""?null:+$('steps').value,workout:$('workout').value,minutes:+$('mins').value||0,intensity:$('intensity').value||'Moderate'};save();renderAll();const m=$('checkmsg');m.textContent=`Check-in saved. Targets recalculated from ${num(weight(melToday()),1)} kg and syncing.`;m.classList.remove('hidden');clearTimeout(window.__checkMsgTimer);window.__checkMsgTimer=setTimeout(()=>m.classList.add('hidden'),3000)};
 $('savetarget').onclick=()=>{state.settings.goalWeight=+$('gw').value||state.settings.goalWeight;state.settings.goalDate=$('gd').value||state.settings.goalDate;save();renderAll()};
 $('date').onchange=e=>{state.selectedDate=e.target.value;save();renderAll()};$('q').oninput=searchFoods;$('cat').onchange=searchFoods;$('libq').oninput=renderFoods;
 
@@ -163,7 +163,7 @@ let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='un
 <script src="./library-additions.js?v=3"></script>
 
 <script src="./goal-colors.js?v=2"></script>
-<script src="./fat-loss-model.js?v=8"></script>
+<script src="./fat-loss-model.js?v=9"></script>
 <script src="./scan-addon.js?v=11"></script>
 <script src="./scan-actions.js?v=2"></script>
 </body>
