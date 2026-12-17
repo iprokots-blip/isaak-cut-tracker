@@ -18,7 +18,7 @@
 <div id="auth" class="auth"><div class="authbox"><h2>Lyse</h2><p class="muted">Use the same account on your phone and laptop. Everything syncs automatically.</p><label>Email</label><input id="email" class="input" type="email" autocomplete="email"><label>Password</label><input id="pass" class="input" type="password" autocomplete="current-password"><div id="amsg" class="notice" style="margin:10px 0">First time? Create an account, then use the same login everywhere.</div><div class="row"><button id="signin" class="btn" type="button">Sign in</button><button id="signup" class="btn alt" type="button">Create account</button></div></div></div>
 <div class="wrap">
 <div class="top"><div><h1>Lyse</h1><div class="muted">Melbourne time · live synced across devices</div></div><div class="row"><span id="sync" class="pill">Offline</span><button id="signout" class="btn alt hidden" type="button">Sign out</button></div></div>
-<div class="tabs"><button data-p="today" class="on" type="button">Today</button><button data-p="foods" type="button">Foods</button><button data-p="scan" type="button">Scan</button><button data-p="progress" type="button">Progress</button><button data-p="checkin" type="button">Check-in</button><button data-p="targets" type="button">Targets</button></div>
+<div class="tabs"><button data-p="today" class="on" type="button">Today</button><button data-p="foods" type="button">Foods</button><button data-p="scan" type="button">Scan</button><button data-p="progress" type="button">Progress</button><button data-p="checkin" type="button">Plan & Daily</button></div>
 <section id="today" class="page on">
 <div class="row between"><div><b id="dateText"></b><div class="muted">Dates use Australia/Melbourne time. You can still move backward or forward.</div></div><input id="date" class="input" type="date" style="width:auto"></div>
 <div id="kpis" class="grid g4" style="margin-top:12px"></div>
@@ -26,12 +26,12 @@
 <div class="card"><h3>Daily summary</h3><div id="summary"></div></div>
 </section>
 <section id="checkin" class="page">
-<div class="checkin-head"><div><h2 style="margin:0;font-size:20px">Daily activity log</h2><div class="muted">Record what you actually did on the selected date. Your targets are managed separately.</div></div><input id="checkinDate" class="input" type="date"></div>
+<div class="checkin-head"><div><h2 style="margin:0;font-size:20px">Your daily plan & check-in</h2><div class="muted">Choose a date, enter what you actually did, then save to update that date’s calorie target.</div></div><input id="checkinDate" class="input" type="date"></div>
 <div class="checkin-grid">
 <div class="card">
 <div class="section-title"><div><h3 style="margin:0">Body weight</h3><div class="muted">Use a consistent morning weigh-in when possible.</div></div><span class="pill">Daily</span></div>
 <label>Weight (kg)</label><input id="weight" class="input" type="number" step=".1" min="30" max="300" placeholder="e.g. 65">
-<div class="muted" style="margin-top:5px">Your latest weigh-in updates the fat-mass estimate and model ceiling.</div>
+<div class="muted" style="margin-top:5px">Weight and body-fat estimates are saved separately for each date.</div><label>Estimated body fat (%)</label><input id="bodyFatEstimate" class="input" type="number" step=".1" min="3" max="65" placeholder="e.g. 18.5"><div class="muted" style="margin-top:5px">Use your best visual estimate; it is approximate and does not need changing every day.</div>
 <div style="height:1px;background:#eef2f7;margin:15px 0"></div>
 <h3>Movement & training</h3>
 <label>Steps</label><input id="steps" class="input" type="number" min="0" max="100000" step="100" placeholder="e.g. 8000">
@@ -42,13 +42,14 @@
 <div id="checkmsg" class="notice success hidden" style="margin-top:10px">Check-in saved and syncing.</div>
 </div>
 <div class="card">
-<h3 style="margin-top:0">Activity estimate · tracking only</h3>
+<h3 style="margin-top:0">What this means for today</h3>
 <div id="activityNow" class="notice">Enter steps and training to estimate activity.</div>
 <div style="height:1px;background:#eef2f7;margin:15px 0"></div>
 <h3>Recent check-ins</h3><div id="dailyActivityHistory"></div>
-<div class="notice" style="margin-top:12px">This estimate is for activity tracking. It does not automatically change your calorie target or add calories back. Your planned target and weekly baseline are in Targets. Work shifts are recorded here too.</div>
+<div class="notice" style="margin-top:12px">Save this check-in and your calorie target for this date will recalculate from the activity you actually recorded. Tomorrow uses your planned weekly baseline until you log tomorrow’s activity.</div>
 </div>
 </div>
+<section id="targets"></section>
 </section>\n<section id="foodsPage" class="page"><div class="card"><div class="row between"><div><h3>Food library</h3><div id="count" class="muted"></div></div><button id="showAdd" class="btn" type="button">Add custom food</button></div><input id="libq" class="input" placeholder="Search library" style="margin:10px 0"><div id="lib" class="scroll"></div></div><div id="addfood" class="card hidden"><div class="row between"><h3 style="margin:0">Add custom food</h3><button id="closeAdd" class="btn alt" type="button">Close</button></div><div id="foodmsg" class="notice success hidden" style="margin-top:10px">Custom food added and syncing.</div><div class="grid g2"><div><label>Name</label><input id="fn" class="input"></div><div><label>Serving</label><input id="fs" class="input" placeholder="1 biscuit (~15 g) / 100 g / 1 slice"></div><div><label>Protein g</label><input id="fp" class="input" type="number" step=".1"></div><div><label>Carbs g</label><input id="fc" class="input" type="number" step=".1"></div><div><label>Fat g</label><input id="ff" class="input" type="number" step=".1"></div><div><label>Calories (blank = 4/4/9)</label><input id="fk" class="input" type="number" step=".1"></div></div><button id="addf" class="btn" type="button" style="margin-top:10px">Add food</button></div></section>
 <section id="progress" class="page">
 <div class="card"><div class="section-title"><div><div class="tinycaps">Goal progress</div><div id="goalHeadline" class="big-num"></div></div><div id="goalDates" class="muted"></div></div><div class="progress-track"><div id="goalBar" class="progress-fill"></div></div><div id="goalProgressText" class="row between"></div></div>
@@ -56,7 +57,7 @@
 <div class="grid g2" style="margin-top:12px"><div class="card"><h3>Weight progress</h3><canvas id="wc"></canvas></div><div class="card"><h3>Calories vs target</h3><canvas id="cc"></canvas></div></div>
 <div class="card"><h3>Steps & workout burn estimate</h3><div id="activityProgress"></div><div class="notice" style="margin-top:10px">Activity calories are shown separately from your food target so they are not automatically double-counted into maintenance.</div></div>
 </section>
-<section id="targets" class="page"></section>
+
 </div>
 <script src="./app.js?v=30"></script>
 <script>
@@ -162,7 +163,7 @@ let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='un
 <script src="./library-additions.js?v=3"></script>
 
 <script src="./goal-colors.js?v=2"></script>
-<script src="./fat-loss-model.js?v=6"></script>
+<script src="./fat-loss-model.js?v=7"></script>
 <script src="./scan-addon.js?v=11"></script>
 <script src="./scan-actions.js?v=2"></script>
 </body>
