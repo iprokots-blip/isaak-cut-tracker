@@ -37,8 +37,8 @@ function applyPendingLogMigrations(s){
 async function loadCloud(){status("Loading…");let base=await seed();let rows=await jsonFetch("/rest/v1/app_state?user_id=eq."+encodeURIComponent(user.id)+"&select=state",{method:"GET"},true);let needsPersonalSave=false;if(rows?.[0]?.state){needsPersonalSave=PERSONAL_FOODS.some(item=>!hasPersonalFood(rows[0].state,item))||(rows[0].state.foods||[]).some(f=>REMOVED_PERSONAL_FOOD_IDS.has(f.id));state=mergeSeed(rows[0].state,base)}else{state=mergeSeed(base,base);await jsonFetch("/rest/v1/app_state",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({user_id:user.id,state})},true)}const activitySetupKey="lyse_daily_activity_setup_20261217";
 if(!state._lyseMigrations?.[activitySetupKey]){
  state.activities=state.activities||{};
- state.activities["2026-12-14"]={...(state.activities["2026-12-14"]||{}),workout:"Push",minutes:state.activities["2026-12-14"]?.minutes||60,intensity:"Very Hard",abs:false};
- state.activities["2026-12-15"]={...(state.activities["2026-12-15"]||{}),workout:"Pull",minutes:state.activities["2026-12-15"]?.minutes||60,intensity:"Very Hard",abs:true};
+ state.activities["2026-12-14"]={...(state.activities["2026-12-14"]||{}),workout:"Push",minutes:state.activities["2026-12-14"]?.minutes||0,intensity:"Very Hard",abs:false};
+ state.activities["2026-12-15"]={...(state.activities["2026-12-15"]||{}),workout:"Pull",minutes:state.activities["2026-12-15"]?.minutes||0,intensity:"Very Hard",abs:true};
  state._lyseMigrations=state._lyseMigrations||{};state._lyseMigrations[activitySetupKey]=true;needsPersonalSave=true;
 }
 if(applyPendingLogMigrations(state))needsPersonalSave=true;if(needsPersonalSave){await jsonFetch("/rest/v1/app_state?user_id=eq."+encodeURIComponent(user.id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({state,updated_at:new Date().toISOString()})},true)}if(!state.selectedDate)state.selectedDate=iso();renderAll();$("auth").classList.add("hidden");$("signout").classList.remove("hidden");status("Live","live");startSessionKeepAlive();startPolling()}
