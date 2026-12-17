@@ -10,7 +10,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const S=()=>state.settings||(state.settings={});
 const today=()=>state.selectedDate||(typeof melToday==='function'?melToday():new Date().toISOString().slice(0,10));
 const weightAt=d=>typeof weight==='function'?Number(weight(d))||Number(S().startWeight)||65:Number(S().startWeight)||65;
-const defaults={steps:8000,util:.65,base:2000,baselineSteps:5000,upperDay:'Friday',mon:'Push',tue:'Pull',absDay:'Tuesday'};
+const defaults={steps:8000,util:.60,base:2000,baselineSteps:5000,upperDay:'Friday',mon:'Push',tue:'Pull',absDay:'Tuesday'};
 function cfg(){const s=S();for(const [k,v] of Object.entries(defaults))if(s['weekly_'+k]==null)s['weekly_'+k]=v;return s}
 function plan(){
  const s=cfg();
@@ -40,7 +40,7 @@ function model(){
  const days=plan(),gymDays=days.filter(x=>!['Rest'].includes(x.type));
  const weeklyGym=gymDays.reduce((a,x)=>a+workoutBurn(w,x.type==='Upper'?65:60,'Hard'),0);
  const tdee=base+(plannedStepBurn-baselineStepBurn)+weeklyGym/7;
- const utilisation=Number(s.weekly_util)||.65;
+ const utilisation=Number(s.weekly_util)||.60;
  const requested=ceiling*utilisation;
  const dailyDeficit=Math.min(requested,Math.max(0,tdee-bmr));
  const cal=Math.max(bmr,tdee-dailyDeficit);
@@ -77,7 +77,7 @@ function ensure(){
   <div class="section-title"><div><b>Rolling weekly overview</b><div class="small">Compares logged intake with your planned weekly expenditure.</div></div></div>
   <div id="flmWeekly"></div>
   <div class="row between" style="margin-top:12px;flex-wrap:wrap"><label class="flm-toggle"><input id="flmEnabled" type="checkbox"> Apply weekly plan to my daily targets</label><button id="flmSave" class="btn" type="button">Save weekly plan</button></div>
-  <div class="notice warn" style="margin-top:12px"><b>Model limitation:</b> 69.3 kcal/kg fat/day is a theoretical energy-transfer estimate, not a proven safe deficit or muscle-retention threshold. The 65% utilisation is a conservative planning assumption, not a study-derived safety factor. Energy expenditure and exercise burn are estimates.</div>
+  <div class="notice warn" style="margin-top:12px"><b>Model limitation:</b> 69.3 kcal/kg fat/day is a theoretical energy-transfer estimate, not a proven safe deficit or muscle-retention threshold. The 60% utilisation is a conservative planning assumption, not a study-derived safety factor. Energy expenditure and exercise burn are estimates.</div>
  </div>`);
  }
  if(!$('flmStyles')){
