@@ -36,9 +36,16 @@ function calc(){
  const tdee=base+activityAverage;
  const todayActivity=dayActivity(d),todayEstimate=base+todayActivity;
  const theoretical=w*bf*K,util=Math.max(0,Math.min(1,Number(s.weekly_util??1)));
- const def=Math.min(theoretical*util,Math.max(0,tdee-bmr)),cal=Math.max(bmr,tdee-def);
+ // Keep the planned rate conservative as leanness increases. The body-fat energy
+ // estimate is only an upper bound; it is never treated as a target to exhaust.
+ const weeklyRate=bf<=.15?.005:bf<=.20?.0075:.01;
+ const rateCap=w*weeklyRate*7700/7;
+ const practicalCap=Math.min(tdee*.20,500);
+ const def=Math.max(0,Math.min(theoretical*util,rateCap,practicalCap,tdee));
+ const cal=Math.round(tdee-def);
  const protein=Math.round(w*2),fat=Math.round(w*.8),carbs=Math.max(0,(cal-protein*4-fat*9)/4);
- return{w,bmr,tdee,todayEstimate,cal,def,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,theoretical,util,absSessions};
+ const limiting=theoretical*util<=rateCap&&theoretical*util<=practicalCap?'fat-energy estimate':rateCap<=practicalCap?'weekly loss-rate guardrail':'20% / 500 kcal practical cap';
+ return{w,bmr,tdee,todayEstimate,cal,def,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,theoretical,util,rateCap,practicalCap,weeklyRate,limiting,absSessions};
 }
 function ensure(){
  const host=$('checkin');if(!host)return false;
@@ -55,10 +62,10 @@ function ensure(){
    <div><label>Gym sessions per week</label><input id="flmSessions" class="input" type="number" min="0" max="7" step="1"></div>
    <div><label>Sedentary maintenance (before extra activity)</label><input id="flmBase" class="input" type="number" min="1000" max="4000" step="25"></div>
    <div><label>Steps already included in maintenance</label><div class="flm-small">Only steps above or below this baseline are adjusted.</div><input id="flmBaseSteps" class="input" type="number" min="0" max="30000" step="500"></div>
-   <div style="grid-column:1/-1"><div class="row between"><label for="flmUtil" style="margin:0">Fat-loss model utilisation</label><b id="flmUtilLabel">100%</b></div><input id="flmUtil" type="range" min="50" max="100" step="5" value="100" style="width:100%;margin-top:8px"><div class="flm-small">Uses the full modelled fat-energy ceiling in the estimate. It is a theoretical model, not a guaranteed daily fat-loss rate.</div></div>
+   <div style="grid-column:1/-1"><div class="row between"><label for="flmUtil" style="margin:0">Theoretical fat-energy ceiling utilisation</label><b id="flmUtilLabel">100%</b></div><input id="flmUtil" type="range" min="50" max="100" step="5" value="100" style="width:100%;margin-top:8px"><div class="flm-small">100% means the model may use the full theoretical ceiling, but your practical deficit and weekly loss-rate limits still apply.</div></div>
   </div>
   <div class="row between" style="margin-top:12px;flex-wrap:wrap"><label class="flm-toggle"><input id="flmEnabled" type="checkbox"> Use this calorie target in Lyse</label><button id="flmSave" class="btn" type="button">Save routine</button></div>
-  <div class="notice" style="margin-top:12px">Sedentary maintenance starts at about 1,910 kcal/day for your current stats (BMR × 1.2). Steps above 5,000 and logged gym sessions are added separately. Your range sets an 8,000-step planning midpoint (currently 6,000–10,000) and 4 gym sessions per week. Log what actually happened when you can. A selected gym session defaults to 60 minutes if duration is left blank. The target uses a rolling 7-day average so one unusually active or quiet day does not cause a big calorie-target swing.</div>
+  <div class="notice" style="margin-top:12px">Sedentary maintenance starts at about 1,910 kcal/day for your current stats (BMR × 1.2). Steps above 5,000 and logged gym sessions are added separately. Your range sets an 8,000-step planning midpoint (currently 6,000–10,000) and 4 gym sessions per week. Log what actually happened when you can. A selected gym session defaults to 60 minutes if duration is left blank. The target uses a rolling 7-day activity average. The deficit is limited by a body-fat-aware weekly loss-rate guardrail, 20% of estimated maintenance, a 500 kcal/day cap, and the theoretical fat-energy ceiling. This prioritises muscle retention and training recovery; BMR is not a universal minimum intake.</div>
  </div>`);
  if(!$('flmStyles')){const st=document.createElement('style');st.id='flmStyles';st.textContent=`
  #fatLossModel .flm-divider{height:1px;background:var(--border,#e9edf2);margin:15px 0}
@@ -84,7 +91,7 @@ function render(){
  $('flmEnabled').checked=s.fatModelEnabled!==false;$('flmUtil').value=Math.round((s.weekly_util??1)*100);$('flmUtilLabel').textContent=$('flmUtil').value+'%';
  const remaining=(target,used)=>Math.max(0,target-used);
  $('flmSummary').innerHTML=`
- <div class="flm-primary"><span class="flm-small">Calorie target for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day average maintenance: ${fmt(m.tdee)} kcal · estimated activity-adjusted maintenance today: ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal eaten · ${fmt(remaining(m.cal,x.k))} kcal remaining</div><div class="flm-small" style="margin-top:5px">Body-fat-based theoretical maximum deficit: ${fmt(m.theoretical)} kcal/day at ${Math.round(m.util*100)}% utilisation. This value updates from your saved daily body-fat estimate; it is a theoretical ceiling, not a safe intake target.</div><div class="flm-small" style="margin-top:5px">Applied deficit: ${fmt(m.def)} kcal/day. Your calorie target is not allowed below estimated BMR (${fmt(m.bmr)} kcal).</div><div class="flm-small" style="margin-top:5px">Body-fat estimate used: ${(m.bf*100).toFixed(1)}% · usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week · abs logged: ${m.absSessions}/3 this week.</div></div>
+ <div class="flm-primary"><span class="flm-small">Calorie target for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day average maintenance: ${fmt(m.tdee)} kcal · estimated activity-adjusted maintenance today: ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal eaten · ${fmt(remaining(m.cal,x.k))} kcal remaining</div><div class="flm-small" style="margin-top:5px">Theoretical fat-energy ceiling: ${fmt(m.theoretical)} kcal/day × ${Math.round(m.util*100)}% utilisation. This is an upper-bound estimate, not a daily fat-loss promise.</div><div class="flm-small" style="margin-top:5px">Planned deficit: ${fmt(m.def)} kcal/day · weekly loss-rate guardrail: ${(m.weeklyRate*100).toFixed(2)}% of body weight/week · practical cap: ${fmt(m.practicalCap)} kcal/day. Limiting factor: ${m.limiting}. BMR (${fmt(m.bmr)} kcal) is shown as a reference, not treated as a universal calorie floor.</div><div class="flm-small" style="margin-top:5px">Body-fat estimate used: ${(m.bf*100).toFixed(1)}% · usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week · abs logged: ${m.absSessions}/3 this week.</div></div>
  <div class="flm-macros">
   <div class="flm-macro"><span>Protein left</span><b>${n(remaining(m.protein,x.p))} g</b><span>Target ${m.protein} g</span></div>
   <div class="flm-macro"><span>Carbs left</span><b>${n(remaining(m.carbs,x.c))} g</b><span>Target ${n(m.carbs)} g</span></div>
