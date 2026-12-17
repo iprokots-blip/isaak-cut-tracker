@@ -8,7 +8,7 @@ const S=()=>state.settings||(state.settings={});
 const day=()=>state.selectedDate||(typeof melToday==='function'?melToday():new Date().toISOString().slice(0,10));
 const wt=d=>typeof weight==='function'?Number(weight(d))||Number(S().startWeight)||65:Number(S().startWeight)||65;
 function calc(){
- const s=S(),w=wt(day()),bf=Math.max(.03,Math.min(.65,Number(s.fatModelBodyFat??s.bodyFat)||.19));
+ const s=S();if(!s._fatModelUtilSet){s.weekly_util=1;s._fatModelUtilSet=true;}const w=wt(day()),bf=Math.max(.03,Math.min(.65,Number(s.fatModelBodyFat??s.bodyFat)||.19));
  const lean=w*(1-bf),mif=10*w+6.25*(Number(s.heightCm)||169)-5*(Number(s.age)||21)+5;
  const bmr=(370+21.6*lean+mif)/2;
  const base=Number(s.weekly_base)||2000,baseSteps=Number(s.weekly_baselineSteps)||5000,steps=Number(s.weekly_steps)||8000;
@@ -17,7 +17,7 @@ function calc(){
  const stepAdj=(steps-baseSteps)*stepRate;
  const gymDaily=sessions*190/7;
  const tdee=base+stepAdj+gymDaily;
- const theoretical=w*bf*K,def=Math.min(theoretical*(Number(s.weekly_util)||.60),Math.max(0,tdee-bmr));
+ const theoretical=w*bf*K,def=Math.min(theoretical*(Math.max(0,Math.min(1,Number(s.weekly_util??1)))),Math.max(0,tdee-bmr));
  const cal=Math.max(bmr,tdee-def),protein=Math.round(w*2),fat=Math.round(w*.8),carbs=Math.max(0,(cal-protein*4-fat*9)/4);
  return{w,bmr,tdee,cal,def,protein,fat,carbs,steps,sessions};
 }
@@ -35,6 +35,7 @@ function ensure(){
    <div><label>Maintenance before extra activity</label><input id="flmBase" class="input" type="number" min="1000" max="4000" step="25"></div>
    <div><label>Steps already included</label><input id="flmBaseSteps" class="input" type="number" min="0" max="30000" step="500"></div>
    <div><label>Gym sessions per week</label><input id="flmSessions" class="input" type="number" min="0" max="7" step="1"></div>
+   <div style="grid-column:1/-1"><div class="row between"><label for="flmUtil" style="margin:0">Fat-loss model utilisation</label><b id="flmUtilLabel">100%</b></div><input id="flmUtil" type="range" min="50" max="100" step="5" value="100" style="width:100%;margin-top:8px"><div class="flm-small">Set to 100% as requested. This controls how much of the modelled fat-energy ceiling is used in the calorie calculation.</div></div>
   </div>
   <div class="row between" style="margin-top:12px;flex-wrap:wrap"><label class="flm-toggle"><input id="flmEnabled" type="checkbox"> Use this calorie target in Lyse</label><button id="flmSave" class="btn" type="button">Save baseline</button></div>
   <div class="notice" style="margin-top:12px">Daily activity entries are for tracking what you actually did. They don't force abs or workouts onto set weekdays.</div>
@@ -58,7 +59,7 @@ function ensure(){
 function render(){
  if(!ensure())return;
  const s=S(),m=calc(),d=day(),x=typeof totals==='function'?totals(d):{k:0,p:0,c:0,f:0};
- $('flmSteps').value=s.weekly_steps??8000;$('flmBase').value=s.weekly_base??2000;$('flmBaseSteps').value=s.weekly_baselineSteps??5000;$('flmSessions').value=s.weekly_sessions??4;$('flmEnabled').checked=s.fatModelEnabled!==false;
+ $('flmSteps').value=s.weekly_steps??8000;$('flmBase').value=s.weekly_base??2000;$('flmBaseSteps').value=s.weekly_baselineSteps??5000;$('flmSessions').value=s.weekly_sessions??4;$('flmEnabled').checked=s.fatModelEnabled!==false;$('flmUtil').value=Math.round((s.weekly_util??1)*100);$('flmUtilLabel').textContent=$('flmUtil').value+'%';
  const remaining=(target,used)=>Math.max(0,target-used);
  $('flmSummary').innerHTML=`
  <div class="flm-primary"><span class="flm-small">Daily calorie target</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">You've logged ${fmt(x.k)} kcal · ${fmt(remaining(m.cal,x.k))} kcal remaining</div></div>
@@ -73,10 +74,11 @@ function render(){
   const dates=Array.from({length:7},(_,i)=>{const dt=new Date(d+'T12:00:00');dt.setDate(dt.getDate()-i);return dt.toISOString().slice(0,10)}).reverse();
   hist.innerHTML='<b>Recent activity</b>'+dates.map(date=>{const a=state.activities?.[date]||{},parts=[];if(a.workout&&a.workout!=='Rest')parts.push(a.workout);if(a.abs)parts.push('Abs');if(a.steps)parts.push(fmt(a.steps)+' steps');if(a.workoutIntensity||a.intensity)parts.push(a.workoutIntensity||a.intensity);return '<div class="flm-history-row"><span>'+new Date(date+'T12:00:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+'</span><b>'+(parts.join(' · ')||'No activity saved')+'</b></div>'}).join('');
  }
+ $('flmUtil').oninput=()=>{$('flmUtilLabel').textContent=$('flmUtil').value+'%'};
  $('flmSave').onclick=()=>{
   const steps=+$('flmSteps').value,base=+$('flmBase').value,bs=+$('flmBaseSteps').value,sessions=+$('flmSessions').value;
   if(!(steps>=1000&&steps<=30000)||!(base>=1000&&base<=4000)||!(bs>=0&&bs<=30000)||!(sessions>=0&&sessions<=7)){alert('Check the baseline values and try again.');return}
-  s.weekly_steps=steps;s.weekly_base=base;s.weekly_baselineSteps=bs;s.weekly_sessions=sessions;s.fatModelEnabled=$('flmEnabled').checked;save();renderAll();
+  s.weekly_steps=steps;s.weekly_base=base;s.weekly_baselineSteps=bs;s.weekly_sessions=sessions;s.weekly_util=+$('flmUtil').value/100;s.fatModelEnabled=$('flmEnabled').checked;save();renderAll();
  };
 }
 function install(){
