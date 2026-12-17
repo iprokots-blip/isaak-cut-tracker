@@ -26,7 +26,7 @@
 <div class="card"><h3>Daily summary</h3><div id="summary"></div></div>
 </section>
 <section id="checkin" class="page">
-<div class="checkin-head"><div><h2 style="margin:0;font-size:20px">Your daily plan & check-in</h2><div class="muted">Choose a date, enter what you actually did, then save to update that date’s calorie target.</div></div><input id="checkinDate" class="input" type="date"></div>
+<div class="checkin-head"><div><h2 style="margin:0;font-size:20px">Your daily plan & check-in</h2><div class="muted">No need to predict activity. Log what actually happened; the target smooths activity across the last 7 days.</div></div><input id="checkinDate" class="input" type="date"></div>
 <div class="checkin-grid">
 <div class="card">
 <div class="section-title"><div><h3 style="margin:0">Body weight</h3><div class="muted">Use a consistent morning weigh-in when possible.</div></div><span class="pill">Daily</span></div>
@@ -34,9 +34,9 @@
 <div class="muted" style="margin-top:5px">Weight and body-fat estimates are saved separately for each date.</div><label>Estimated body fat (%)</label><input id="bodyFatEstimate" class="input" type="number" step=".1" min="3" max="65" placeholder="e.g. 18.5"><div class="muted" style="margin-top:5px">Use your best visual estimate; it is approximate and does not need changing every day.</div>
 <div style="height:1px;background:#eef2f7;margin:15px 0"></div>
 <h3>Movement & training</h3>
-<label>Steps</label><input id="steps" class="input" type="number" min="0" max="100000" step="100" placeholder="e.g. 8000">
-<label>Workout</label><select id="workout" class="input"><option value=""></option><option>Push</option><option>Legs</option><option>Pull</option><option>Arms / Shoulders / Biceps</option><option>Upper</option><option>Rest</option></select>
-<label style="display:flex;align-items:center;gap:8px;margin:10px 0;color:#101828;font-size:13px"><input id="abs" type="checkbox" style="width:18px;height:18px"> Abs session</label><div class="grid g2"><div><label>Workout intensity</label><select id="intensity" class="input"><option>Light</option><option selected>Moderate</option><option>Hard</option><option>Very Hard</option></select></div><div><label>Workout minutes</label><input id="mins" class="input" type="number" min="0" max="600" step="5" placeholder="e.g. 60"></div></div>
+<label>Actual steps (leave blank if you do not know yet)</label><input id="steps" class="input" type="number" min="0" max="100000" step="100" placeholder="e.g. 8000"><div class="muted">Your usual 6,000–10,000 range is used as a temporary estimate when steps are blank.</div>
+<label>Workout</label><select id="workout" class="input"><option value=""></option><option>Push</option><option>Legs</option><option>Pull</option><option>Upper</option><option>Rest</option></select>
+<label style="display:flex;align-items:center;gap:8px;margin:10px 0;color:#101828;font-size:13px"><input id="abs" type="checkbox" style="width:18px;height:18px"> Abs session</label><div class="grid g2"><div><label>Workout intensity</label><select id="intensity" class="input"><option>Light</option><option>Moderate</option><option>Hard</option><option selected>Very Hard</option></select></div><div><label>Workout minutes</label><input id="mins" class="input" type="number" min="0" max="600" step="5" placeholder="e.g. 60"></div></div>
 <div id="workMount"></div>
 <button id="savecheck" class="btn" type="button" style="margin-top:14px;width:100%">Save daily check-in</button>
 <div id="checkmsg" class="notice success hidden" style="margin-top:10px">Check-in saved and syncing.</div>
@@ -46,7 +46,7 @@
 <div id="activityNow" class="notice">Enter steps and training to estimate activity.</div>
 <div style="height:1px;background:#eef2f7;margin:15px 0"></div>
 <h3>Recent check-ins</h3><div id="dailyActivityHistory"></div>
-<div class="notice" style="margin-top:12px">Save this check-in and your calorie target for this date will recalculate from the activity you actually recorded. Tomorrow uses your planned weekly baseline until you log tomorrow’s activity.</div>
+<div class="notice" style="margin-top:12px">Your target uses a rolling 7-day activity average. Leave steps blank if unknown; Lyse uses your usual range midpoint until you enter them. Abs can be logged on any three training days — there are no fixed weekdays.</div>
 </div>
 </div>
 <section id="targets"></section>
