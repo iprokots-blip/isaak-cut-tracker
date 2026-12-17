@@ -73,7 +73,7 @@ function render(){
  const hist=$('dailyActivityHistory');
  if(hist){
   const dates=Array.from({length:7},(_,i)=>{const dt=new Date(d+'T12:00:00');dt.setDate(dt.getDate()-i);return dt.toISOString().slice(0,10)}).reverse();
-  hist.innerHTML='<b>Recent activity</b>'+dates.map(date=>{const a=state.activities?.[date]||{},parts=[];if(a.workout&&a.workout!=='Rest')parts.push(a.workout);if(a.abs)parts.push('Abs');if(a.steps)parts.push(fmt(a.steps)+' steps');if(a.workoutIntensity||a.intensity)parts.push(a.workoutIntensity||a.intensity);return '<div class="flm-history-row"><span>'+new Date(date+'T12:00:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+'</span><b>'+(parts.join(' · ')||'No activity saved')+'</b></div>'}).join('');
+  hist.innerHTML='<b>Recent activity & body-fat estimates</b>'+dates.map(date=>{const a=state.activities?.[date]||{},parts=[];if(a.workout&&a.workout!=='Rest')parts.push(a.workout);if(a.abs)parts.push('Abs');if(a.steps)parts.push(fmt(a.steps)+' steps');if(a.workoutIntensity||a.intensity)parts.push(a.workoutIntensity||a.intensity);if(state.bodyFatEstimates?.[date])parts.push('BF '+Number(state.bodyFatEstimates[date]).toFixed(1)+'%');return '<div class="flm-history-row"><span>'+new Date(date+'T12:00:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+'</span><b>'+(parts.join(' · ')||'No activity saved')+'</b></div>'}).join('');
  }
  $('flmUtil').oninput=()=>{$('flmUtilLabel').textContent=$('flmUtil').value+'%'};
  $('flmSave').onclick=()=>{
