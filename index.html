@@ -114,7 +114,7 @@ target=function(){
 };
 
 function activityEstimate(date){
- const a=state.activities?.[date]||{},w=weight(date),steps=+a.steps||0,stride=+state.settings.strideM||.78,km=steps*stride/1000,stepLow=w*km*.4,stepHigh=w*km*.6,mins=+a.minutes||0,intensity=a.intensity||'Moderate',metMap={Light:3.5,Moderate:5,Hard:6.5,'Very Hard':8},met=metMap[intensity]||5,hasWorkout=a.workout&&a.workout!=='Rest'&&mins>0,mid=hasWorkout?met*3.5*w/200*mins:0,workoutLow=mid*.85,workoutHigh=mid*1.15;
+ const a=state.activities?.[date]||{},w=weight(date),steps=+a.steps||0,stride=+state.settings.strideM||.78,km=steps*stride/1000,stepLow=w*km*.4,stepHigh=w*km*.6,mins=+a.minutes||0,intensity=a.intensity||'Very Hard',metMap={Light:3.5,Moderate:5,Hard:6.5,'Very Hard':8},met=metMap[intensity]||5,hasWorkout=a.workout&&a.workout!=='Rest'&&mins>0,mid=hasWorkout?met*3.5*w/200*mins:0,workoutLow=mid*.85,workoutHigh=mid*1.15;
  return{steps,km,mins,intensity,workout:a.workout||'',stepLow,stepHigh,workoutLow,workoutHigh,totalLow:stepLow+workoutLow,totalHigh:stepHigh+workoutHigh};
 }
 
@@ -124,7 +124,7 @@ renderToday=function(){
  const d=state.selectedDate||melToday();$('date').value=d;$('dateText').textContent=longDate(d);const t=target(),x=totals(d),a=[["Calories",x.k,t.cal,"kcal"],["Protein",x.p,t.pro,"g"],["Carbs",x.c,t.carb,"g"],["Fat",x.f,t.fat,"g"]];
  $('kpis').innerHTML=a.map(v=>`<div class="card kpi"><span>${v[0]}</span><b>${num(v[1],v[0]==='Calories'?0:1)} ${v[3]}</b><span>Target ${num(v[2],v[0]==='Calories'?0:1)}</span></div>`).join('');
  $('logs').innerHTML=logs(d).map(l=>`<div class="logrow"><div><b>${esc(l.foodName)}</b><div class="small">${num(l.qty,2)} × ${esc(l.serving||'serve')} · ${num(l.calories)} kcal · ${num(l.protein,1)}P ${num(l.carbs,1)}C ${num(l.fat,1)}F</div></div><button class="btn alt" type="button" onclick="delLog('${l.id}')">Remove</button></div>`).join('')||'<div class="notice">Nothing logged yet.</div>';
- const wr=state.weights?.[d]?.weight??'',ac=state.activities?.[d]||{};$('weight').value=wr;$('steps').value=ac.steps||'';$('workout').value=ac.workout||'';$('mins').value=ac.minutes||'';$('intensity').value=ac.intensity||'Moderate';
+ const wr=state.weights?.[d]?.weight??'',ac=state.activities?.[d]||{};$('weight').value=wr;$('steps').value=ac.steps||'';$('workout').value=ac.workout||'';$('mins').value=ac.minutes||'';$('intensity').value=ac.intensity||'Very Hard';
  const ae=activityEstimate(d),activityText=(ae.totalHigh>0)?`Estimated activity burn: <b>${num(ae.totalLow)}–${num(ae.totalHigh)} kcal</b> · steps ${num(ae.stepLow)}–${num(ae.stepHigh)}${ae.workoutLow>0?` · workout ${num(ae.workoutLow)}–${num(ae.workoutHigh)}`:''}`:'Enter steps and/or a workout to see an estimated calorie-burn range.';$('activityNow').innerHTML=activityText;
  $('summary').innerHTML=`<div class="foodrow"><span>Current maintenance</span><b>${num(t.maint)} kcal</b></div><div class="foodrow"><span>Current calorie target</span><b>${num(t.cal)} kcal</b></div><div class="foodrow"><span>Food logged</span><b>${num(x.k)} kcal</b></div><div class="foodrow"><span>Remaining to target</span><b>${num(t.cal-x.k)} kcal</b></div><div class="foodrow"><span>Planned daily deficit</span><b>${num(t.def)} kcal</b></div>`;
  searchFoods();
