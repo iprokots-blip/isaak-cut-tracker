@@ -157,7 +157,7 @@ $('addf').onclick=()=>{let p=+$('fp').value||0,c=+$('fc').value||0,f=+$('ff').va
 window.deleteCustomFood=id=>{const f=state.foods.find(x=>x.id===id);if(!f||!(f.category==='Custom'||f.source==='Custom'||f.source==='Estimated from photo'))return;if(!confirm(`Remove "${f.name}" from your food library? Existing logged entries will stay in your history.`))return;state.foods=state.foods.filter(x=>x.id!==id);save();renderAll();const m=$('foodmsg');m.textContent='Custom food removed and syncing.';m.classList.remove('hidden');setTimeout(()=>m.classList.add('hidden'),2600)};
 
 /* Default to today's Melbourne date on each fresh app load, and persist it before cloud polling can restore an older date. */
-let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='undefined'&&state&&typeof user!=='undefined'&&user&&!$('auth').classList.contains('hidden')){if(!melInitialised){melInitialised=true;const today=melToday();if(state.selectedDate!==today){state.selectedDate=today;save()}}renderAll();clearInterval(readyTimer)}},120);
+let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='undefined'&&state&&typeof user!=='undefined'&&user&&$('auth').classList.contains('hidden')){if(!melInitialised){melInitialised=true;const today=melToday();if(state.selectedDate!==today){state.selectedDate=today;save()}}renderAll();clearInterval(readyTimer)}},120);
 </script>
 <script src="./library-additions.js?v=3"></script>
 
