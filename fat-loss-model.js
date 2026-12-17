@@ -38,7 +38,7 @@ function calc(){
  const theoretical=w*bf*K,util=Math.max(0,Math.min(1,Number(s.weekly_util??1)));
  // Keep the planned rate conservative as leanness increases. The body-fat energy
  // estimate is only an upper bound; it is never treated as a target to exhaust.
- const weeklyRate=bf<=.15?.005:bf<=.20?.0075:.01;
+ const weeklyRate = bf <= .15 ? .005 : bf <= .20 ? .0075 : .01;
  const rateCap=w*weeklyRate*7700/7;
  const practicalCap=Math.min(tdee*.20,500);
  const def=Math.max(0,Math.min(theoretical*util,rateCap,practicalCap,tdee));
