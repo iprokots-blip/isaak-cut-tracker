@@ -18,14 +18,42 @@
 <div id="auth" class="auth"><div class="authbox"><h2>Lyse</h2><p class="muted">Use the same account on your phone and laptop. Everything syncs automatically.</p><label>Email</label><input id="email" class="input" type="email" autocomplete="email"><label>Password</label><input id="pass" class="input" type="password" autocomplete="current-password"><div id="amsg" class="notice" style="margin:10px 0">First time? Create an account, then use the same login everywhere.</div><div class="row"><button id="signin" class="btn" type="button">Sign in</button><button id="signup" class="btn alt" type="button">Create account</button></div></div></div>
 <div class="wrap">
 <div class="top"><div><h1>Lyse</h1><div class="muted">Melbourne time · live synced across devices</div></div><div class="row"><span id="sync" class="pill">Offline</span><button id="signout" class="btn alt hidden" type="button">Sign out</button></div></div>
-<div class="tabs"><button data-p="today" class="on" type="button">Today</button><button data-p="foods" type="button">Foods</button><button data-p="scan" type="button">Scan</button><button data-p="progress" type="button">Progress</button><button data-p="targets" type="button">Targets</button></div>
+<div class="tabs"><button data-p="today" class="on" type="button">Today</button><button data-p="foods" type="button">Foods</button><button data-p="scan" type="button">Scan</button><button data-p="progress" type="button">Progress</button><button data-p="checkin" type="button">Check-in</button><button data-p="targets" type="button">Targets</button></div>
 <section id="today" class="page on">
 <div class="row between"><div><b id="dateText"></b><div class="muted">Dates use Australia/Melbourne time. You can still move backward or forward.</div></div><input id="date" class="input" type="date" style="width:auto"></div>
 <div id="kpis" class="grid g4" style="margin-top:12px"></div>
 <div class="grid g2" style="margin-top:12px"><div class="card"><h3>Log food</h3><div class="search"><input id="q" class="input" placeholder="Search 1,000 foods"><select id="cat" class="input"><option value="">All categories</option></select></div><div id="foods" class="scroll"></div></div><div class="card"><h3>Logged</h3><div id="logs"></div></div></div>
-<div class="grid g2"><div class="card"><h3>Check-in</h3><label>Weight (kg)</label><input id="weight" class="input" type="number" step=".1"><div class="muted">Saving a new weight recalculates calories and P / C / F immediately.</div><label>Steps</label><input id="steps" class="input" type="number"><label>Workout</label><select id="workout" class="input"><option></option><option>Push</option><option>Legs</option><option>Pull</option><option>Arms / Shoulders / Biceps</option><option>Upper</option><option>Rest</option></select><label>Workout intensity</label><select id="intensity" class="input"><option>Light</option><option selected>Moderate</option><option>Hard</option><option>Very Hard</option></select><label>Workout minutes</label><input id="mins" class="input" type="number"><button id="savecheck" class="btn" type="button" style="margin-top:10px">Save check-in + recalculate</button><div id="checkmsg" class="notice success hidden" style="margin-top:10px">Check-in saved, targets recalculated and syncing.</div><div id="activityNow" class="notice" style="margin-top:10px"></div></div><div class="card"><h3>Daily summary</h3><div id="summary"></div></div></div>
+<div class="card"><h3>Daily summary</h3><div id="summary"></div></div>
 </section>
-<section id="foodsPage" class="page"><div class="card"><div class="row between"><div><h3>Food library</h3><div id="count" class="muted"></div></div><button id="showAdd" class="btn" type="button">Add custom food</button></div><input id="libq" class="input" placeholder="Search library" style="margin:10px 0"><div id="lib" class="scroll"></div></div><div id="addfood" class="card hidden"><div class="row between"><h3 style="margin:0">Add custom food</h3><button id="closeAdd" class="btn alt" type="button">Close</button></div><div id="foodmsg" class="notice success hidden" style="margin-top:10px">Custom food added and syncing.</div><div class="grid g2"><div><label>Name</label><input id="fn" class="input"></div><div><label>Serving</label><input id="fs" class="input" placeholder="1 biscuit (~15 g) / 100 g / 1 slice"></div><div><label>Protein g</label><input id="fp" class="input" type="number" step=".1"></div><div><label>Carbs g</label><input id="fc" class="input" type="number" step=".1"></div><div><label>Fat g</label><input id="ff" class="input" type="number" step=".1"></div><div><label>Calories (blank = 4/4/9)</label><input id="fk" class="input" type="number" step=".1"></div></div><button id="addf" class="btn" type="button" style="margin-top:10px">Add food</button></div></section>
+<section id="checkin" class="page">
+<div class="row between" style="margin-bottom:12px"><div><h2 style="margin:0;font-size:20px">Daily check-in</h2><div class="muted">Log your weight and activity for the selected date.</div></div><input id="checkinDate" class="input" type="date" style="width:auto"></div>
+<div class="grid g2">
+<div class="card">
+<div class="section-title"><div><h3 style="margin:0">Body weight</h3><div class="muted">Use a consistent morning weigh-in when possible.</div></div><span class="pill">Daily</span></div>
+<label>Weight (kg)</label><input id="weight" class="input" type="number" step=".1" min="30" max="300" placeholder="e.g. 65">
+<div class="muted" style="margin-top:5px">Your latest weigh-in updates the fat-mass estimate and model ceiling.</div>
+<div style="height:1px;background:#eef2f7;margin:15px 0"></div>
+<h3>Movement & training</h3>
+<label>Steps</label><input id="steps" class="input" type="number" min="0" max="100000" step="100" placeholder="e.g. 8000">
+<label>Workout</label><select id="workout" class="input"><option value=""></option><option>Push</option><option>Legs</option><option>Pull</option><option>Arms / Shoulders / Biceps</option><option>Upper</option><option>Rest</option></select>
+<div class="grid g2"><div><label>Workout intensity</label><select id="intensity" class="input"><option>Light</option><option selected>Moderate</option><option>Hard</option><option>Very Hard</option></select></div><div><label>Workout minutes</label><input id="mins" class="input" type="number" min="0" max="600" step="5" placeholder="e.g. 60"></div></div>
+<div id="workMount"></div>
+<button id="savecheck" class="btn" type="button" style="margin-top:14px;width:100%">Save check-in & update targets</button>
+<div id="checkmsg" class="notice success hidden" style="margin-top:10px">Check-in saved and syncing.</div>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Today's activity estimate</h3>
+<div id="activityNow" class="notice">Enter steps and training to estimate activity.</div>
+<div style="height:1px;background:#eef2f7;margin:15px 0"></div>
+<h3>What this updates</h3>
+<div class="foodrow"><span>Fat-mass estimate</span><b>From latest weight</b></div>
+<div class="foodrow"><span>Daily expenditure</span><b>From steps + training</b></div>
+<div class="foodrow"><span>Calorie target</span><b>Recalculated automatically</b></div>
+<div class="foodrow"><span>Weekly view</span><b>Rolling 7 days</b></div>
+<div class="notice" style="margin-top:12px">Work shifts can be added below the workout fields. If your steps mostly happened during work, keep the overlap option enabled to avoid counting the same movement twice.</div>
+</div>
+</div>
+</section>\n<section id="foodsPage" class="page"><div class="card"><div class="row between"><div><h3>Food library</h3><div id="count" class="muted"></div></div><button id="showAdd" class="btn" type="button">Add custom food</button></div><input id="libq" class="input" placeholder="Search library" style="margin:10px 0"><div id="lib" class="scroll"></div></div><div id="addfood" class="card hidden"><div class="row between"><h3 style="margin:0">Add custom food</h3><button id="closeAdd" class="btn alt" type="button">Close</button></div><div id="foodmsg" class="notice success hidden" style="margin-top:10px">Custom food added and syncing.</div><div class="grid g2"><div><label>Name</label><input id="fn" class="input"></div><div><label>Serving</label><input id="fs" class="input" placeholder="1 biscuit (~15 g) / 100 g / 1 slice"></div><div><label>Protein g</label><input id="fp" class="input" type="number" step=".1"></div><div><label>Carbs g</label><input id="fc" class="input" type="number" step=".1"></div><div><label>Fat g</label><input id="ff" class="input" type="number" step=".1"></div><div><label>Calories (blank = 4/4/9)</label><input id="fk" class="input" type="number" step=".1"></div></div><button id="addf" class="btn" type="button" style="margin-top:10px">Add food</button></div></section>
 <section id="progress" class="page">
 <div class="card"><div class="section-title"><div><div class="tinycaps">Goal progress</div><div id="goalHeadline" class="big-num"></div></div><div id="goalDates" class="muted"></div></div><div class="progress-track"><div id="goalBar" class="progress-fill"></div></div><div id="goalProgressText" class="row between"></div></div>
 <div id="forecastStats" class="grid g4"></div>
@@ -34,7 +62,7 @@
 </section>
 <section id="targets" class="page"><div class="grid g2"><div class="card"><h3>Goal</h3><label>Goal weight (kg)</label><input id="gw" class="input" type="number" step=".1"><label>Selected goal date</label><input id="gd" class="input" type="date"><button id="savetarget" class="btn" type="button" style="margin-top:10px">Update targets</button><div id="tstatus" style="margin-top:10px"></div></div><div class="card"><h3>Automatic targets & forecast</h3><div id="tvals"></div></div></div></section>
 </div>
-<script src="./app.js?v=26"></script>
+<script src="./app.js?v=27"></script>
 <script>
 /* Protected cloud sync: local edits cannot be replaced by an older cloud pull before saving. */
 let syncDirty=false,localSyncVersion=0,savedSyncVersion=0,lastLocalChange=0;
@@ -127,7 +155,7 @@ let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='un
 <script src="./library-additions.js?v=3"></script>
 <script src="./target-editor.js?v=1"></script>
 <script src="./goal-colors.js?v=2"></script>
-<script src="./fat-loss-model.js?v=1"></script>
+<script src="./fat-loss-model.js?v=2"></script>
 <script src="./scan-addon.js?v=11"></script>
 <script src="./scan-actions.js?v=2"></script>
 </body>
