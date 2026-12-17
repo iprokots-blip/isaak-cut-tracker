@@ -24,7 +24,7 @@ function calc(){
   if(!a||typeof a!=="object")return (usualSteps-baseSteps)*stepRate+sessions*190/7;
   const actualSteps=a.steps===null||a.steps===undefined||a.steps===""?usualSteps:Math.max(0,Number(a.steps)||0);
   const actualStepAdj=(actualSteps-baseSteps)*stepRate;
-  const mins=Math.max(0,Number(a.minutes)||0),hasWorkout=!!a.workout&&a.workout!=="Rest"&&mins>0;
+  const mins=Math.max(0,Number(a.minutes)||(a.workout&&a.workout!=="Rest"?60:0)),hasWorkout=!!a.workout&&a.workout!=="Rest"&&mins>0;
   const workout=hasWorkout?Math.max(0,((metMap[a.intensity]||8)-1)*3.5*wt(date)/200*mins):0;
   let workExtra=0;const work=typeof window.workEstimate==="function"?window.workEstimate(date):null;
   if(work?.active)workExtra=a.workStepsOverlap!==false?Math.max(0,(Number(work.mid)||0)-Math.max(0,actualSteps-baseSteps)*stepRate):Number(work.mid)||0;
@@ -57,7 +57,7 @@ function ensure(){
    <div style="grid-column:1/-1"><div class="row between"><label for="flmUtil" style="margin:0">Fat-loss model utilisation</label><b id="flmUtilLabel">100%</b></div><input id="flmUtil" type="range" min="50" max="100" step="5" value="100" style="width:100%;margin-top:8px"><div class="flm-small">Uses the full modelled fat-energy ceiling in the estimate. It is a theoretical model, not a guaranteed daily fat-loss rate.</div></div>
   </div>
   <div class="row between" style="margin-top:12px;flex-wrap:wrap"><label class="flm-toggle"><input id="flmEnabled" type="checkbox"> Use this calorie target in Lyse</label><button id="flmSave" class="btn" type="button">Save routine</button></div>
-  <div class="notice" style="margin-top:12px">Your range sets an 8,000-step planning midpoint (currently 6,000–10,000) and 4 gym sessions per week. Log what actually happened when you can. The target uses a rolling 7-day average so one unusually active or quiet day does not cause a big calorie-target swing.</div>
+  <div class="notice" style="margin-top:12px">Your range sets an 8,000-step planning midpoint (currently 6,000–10,000) and 4 gym sessions per week. Log what actually happened when you can. A selected gym session defaults to 60 minutes if duration is left blank. The target uses a rolling 7-day average so one unusually active or quiet day does not cause a big calorie-target swing.</div>
  </div>`);
  if(!$('flmStyles')){const st=document.createElement('style');st.id='flmStyles';st.textContent=`
  #fatLossModel .flm-divider{height:1px;background:var(--border,#e9edf2);margin:15px 0}
