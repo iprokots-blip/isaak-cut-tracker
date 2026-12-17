@@ -60,7 +60,7 @@
 <div class="grid g2" style="margin-top:12px"><div class="card"><h3>Weight progress</h3><canvas id="wc"></canvas></div><div class="card"><h3>Calories vs target</h3><canvas id="cc"></canvas></div></div>
 <div class="card"><h3>Steps & workout burn estimate</h3><div id="activityProgress"></div><div class="notice" style="margin-top:10px">Activity calories are shown separately from your food target so they are not automatically double-counted into maintenance.</div></div>
 </section>
-<section id="targets" class="page"><div class="grid g2"><div class="card"><h3>Goal</h3><label>Goal weight (kg)</label><input id="gw" class="input" type="number" step=".1"><label>Selected goal date</label><input id="gd" class="input" type="date"><button id="savetarget" class="btn" type="button" style="margin-top:10px">Update targets</button><div id="tstatus" style="margin-top:10px"></div></div><div class="card"><h3>Automatic targets & forecast</h3><div id="tvals"></div></div></div></section>
+<section id="targets" class="page"></section>
 </div>
 <script src="./app.js?v=29"></script>
 <script>
@@ -155,7 +155,7 @@ let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='un
 <script src="./library-additions.js?v=3"></script>
 
 <script src="./goal-colors.js?v=2"></script>
-<script src="./fat-loss-model.js?v=4"></script>
+<script src="./fat-loss-model.js?v=5"></script>
 <script src="./scan-addon.js?v=11"></script>
 <script src="./scan-actions.js?v=2"></script>
 </body>
