@@ -27,17 +27,17 @@ function calc(){
   const mins=Math.max(0,Number(a.minutes)||0),hasWorkout=!!a.workout&&a.workout!=="Rest"&&mins>0;
   const workout=hasWorkout?Math.max(0,((metMap[a.intensity]||8)-1)*3.5*wt(date)/200*mins):0;
   let workExtra=0;const work=typeof window.workEstimate==="function"?window.workEstimate(date):null;
-  if(work?.active)workExtra=a.workStepsOverlap!==false?Math.max(0,(Number(work.mid)||0)-actualSteps*stepRate):Number(work.mid)||0;
+  if(work?.active)workExtra=a.workStepsOverlap!==false?Math.max(0,(Number(work.mid)||0)-Math.max(0,actualSteps-baseSteps)*stepRate):Number(work.mid)||0;
   return actualStepAdj+workout+workExtra;
  }
  const days=Array.from({length:7},(_,i)=>shiftDay(d,i-6));
- const activityValues=days.map(dayActivity),activityAverage=activityValues.reduce((a,b)=>a+b,0)/7;
+ const activityValues=days.map(dayActivity),activityAverage=activityValues.reduce((a,b)=>a+b,0)/7;const absSessions=days.filter(date=>!!state.activities?.[date]?.abs).length;
  const tdee=base+activityAverage;
  const todayActivity=dayActivity(d),todayEstimate=base+todayActivity;
  const theoretical=w*bf*K,util=Math.max(0,Math.min(1,Number(s.weekly_util??1)));
  const def=Math.min(theoretical*util,Math.max(0,tdee-bmr)),cal=Math.max(bmr,tdee-def);
  const protein=Math.round(w*2),fat=Math.round(w*.8),carbs=Math.max(0,(cal-protein*4-fat*9)/4);
- return{w,bmr,tdee,todayEstimate,cal,def,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,theoretical,util};
+ return{w,bmr,tdee,todayEstimate,cal,def,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,theoretical,util,absSessions};
 }
 function ensure(){
  const host=$('checkin');if(!host)return false;
@@ -83,7 +83,7 @@ function render(){
  $('flmEnabled').checked=s.fatModelEnabled!==false;$('flmUtil').value=Math.round((s.weekly_util??1)*100);$('flmUtilLabel').textContent=$('flmUtil').value+'%';
  const remaining=(target,used)=>Math.max(0,target-used);
  $('flmSummary').innerHTML=`
- <div class="flm-primary"><span class="flm-small">Calorie target for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day average maintenance: ${fmt(m.tdee)} kcal · estimated activity-adjusted maintenance today: ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal eaten · ${fmt(remaining(m.cal,x.k))} kcal remaining</div><div class="flm-small" style="margin-top:5px">Estimated mobilisation ceiling: ${fmt(m.theoretical)} kcal/day at ${Math.round(m.util*100)}% utilisation. This is a model estimate, not guaranteed fat loss.</div><div class="flm-small" style="margin-top:5px">Body-fat estimate used: ${(m.bf*100).toFixed(1)}% · usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week.</div></div>
+ <div class="flm-primary"><span class="flm-small">Calorie target for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day average maintenance: ${fmt(m.tdee)} kcal · estimated activity-adjusted maintenance today: ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal eaten · ${fmt(remaining(m.cal,x.k))} kcal remaining</div><div class="flm-small" style="margin-top:5px">Estimated mobilisation ceiling: ${fmt(m.theoretical)} kcal/day at ${Math.round(m.util*100)}% utilisation. This is a model estimate, not guaranteed fat loss.</div><div class="flm-small" style="margin-top:5px">Body-fat estimate used: ${(m.bf*100).toFixed(1)}% · usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week · abs logged: ${m.absSessions}/3 this week.</div></div>
  <div class="flm-macros">
   <div class="flm-macro"><span>Protein left</span><b>${n(remaining(m.protein,x.p))} g</b><span>Target ${m.protein} g</span></div>
   <div class="flm-macro"><span>Carbs left</span><b>${n(remaining(m.carbs,x.c))} g</b><span>Target ${n(m.carbs)} g</span></div>
