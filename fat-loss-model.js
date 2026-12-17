@@ -84,7 +84,7 @@ function install(){
  if(window.__lyseDailyPlanInstalled)return true;window.__lyseDailyPlanInstalled=true;
  const oldTarget=target;
  target=function(){const t=oldTarget(),m=calc();if(S().fatModelEnabled===false)return t;const def=Math.max(0,m.tdee-m.cal),dl=def/7700;return{...t,maint:m.tdee,cal:m.cal,def,dailyLoss:dl,weeklyDef:def*7,weeklyLoss:dl*7,pro:m.protein,fat:m.fat,carb:m.carbs,raw:m.cal,st:'DAILY ACTIVITY PLAN ACTIVE',weeklyModel:m}};
- const oldRender=renderTargets;renderTargets=function(){oldRender.apply(this,arguments);render()};
+ renderTargets=function(){render()};
  const oldToday=renderToday;renderToday=function(){oldToday.apply(this,arguments);render()};
  render();return true;
 }
