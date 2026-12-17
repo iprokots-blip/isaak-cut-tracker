@@ -8,37 +8,38 @@ const S=()=>state.settings||(state.settings={});
 const day=()=>state.selectedDate||(typeof melToday==='function'?melToday():new Date().toISOString().slice(0,10));
 const wt=d=>typeof weight==='function'?Number(weight(d))||Number(S().startWeight)||65:Number(S().startWeight)||65;
 function calc(){
- const s=S();if(!s._fatModelUtilSet){s.weekly_util=1;s._fatModelUtilSet=true;}const w=wt(day()),bf=Math.max(.03,Math.min(.65,Number(s.fatModelBodyFat??s.bodyFat)||.19));
+ const s=S();if(!s._fatModelUtilSet){s.weekly_util=1;s._fatModelUtilSet=true;}const d=day(),w=wt(d);const bfRows=Object.entries(state.bodyFatEstimates||{}).filter(([date,v])=>date<=d&&Number(v)>0).sort((a,b)=>a[0].localeCompare(b[0]));const bf=Math.max(.03,Math.min(.65,bfRows.length?Number(bfRows[bfRows.length-1][1])/100:Number(s.fatModelBodyFat??s.bodyFat)||.19));
  const lean=w*(1-bf),mif=10*w+6.25*(Number(s.heightCm)||169)-5*(Number(s.age)||21)+5;
  const bmr=(370+21.6*lean+mif)/2;
  const base=Number(s.weekly_base)||2000,baseSteps=Number(s.weekly_baselineSteps)||5000,steps=Number(s.weekly_steps)||8000;
  const stepRate=w*(Number(s.strideM)||.78)/1000*.5;
  const sessions=Math.max(0,Math.min(7,Number(s.weekly_sessions)||4));
  const stepAdj=(steps-baseSteps)*stepRate;
- const gymDaily=sessions*190/7;
- const tdee=base+stepAdj+gymDaily;
+ const plannedTdee=base+stepAdj+sessions*190/7;
+ const a=state.activities?.[d];let tdee=plannedTdee,activityMode="Planned weekly baseline";
+ if(a&&typeof a==="object"){const actualSteps=Math.max(0,Number(a.steps)||0),actualStepAdj=(actualSteps-baseSteps)*stepRate;const metMap={Light:3.5,Moderate:5,Hard:6.5,"Very Hard":8};const mins=Math.max(0,Number(a.minutes)||0),workout=a.workout&&a.workout!=="Rest"&&mins>0?Math.max(0,((metMap[a.intensity]||5)-1)*3.5*w/200*mins):0;let workExtra=0;const work=typeof window.workEstimate==="function"?window.workEstimate(d):null;if(work?.active){workExtra=a.workStepsOverlap!==false?Math.max(0,(Number(work.mid)||0)-actualSteps*stepRate):Number(work.mid)||0;}tdee=base+actualStepAdj+workout+workExtra;activityMode="Actual saved activity";}
  const theoretical=w*bf*K,def=Math.min(theoretical*(Math.max(0,Math.min(1,Number(s.weekly_util??1)))),Math.max(0,tdee-bmr));
  const cal=Math.max(bmr,tdee-def),protein=Math.round(w*2),fat=Math.round(w*.8),carbs=Math.max(0,(cal-protein*4-fat*9)/4);
- return{w,bmr,tdee,cal,def,protein,fat,carbs,steps,sessions};
+ return{w,bmr,tdee,plannedTdee,cal,def,protein,fat,carbs,steps,sessions,bf,activityMode};
 }
 function ensure(){
- const host=$('targets');if(!host)return false;
+ const host=$('checkin');if(!host)return false;
  let el=$('fatLossModel');
  if(!el)host.insertAdjacentHTML('afterbegin',`
  <div id="fatLossModel" class="card">
   <div class="section-title"><div><div class="tinycaps">Your daily targets</div><h3 style="margin:3px 0">Daily fuel</h3><div class="muted">Your base target is planned around your usual week. Daily check-ins are saved separately.</div></div><span class="pill live">Active</span></div>
   <div id="flmSummary"></div>
   <div class="flm-divider"></div>
-  <div class="section-title"><b>Weekly baseline</b><span class="small">Edit when your routine changes</span></div>
+  <div class="section-title"><b>Planned weekly baseline</b><span class="small">Used until you save a daily check-in</span></div>
   <div class="flm-settings">
-   <div><label>Steps per day</label><input id="flmSteps" class="input" type="number" min="1000" max="30000" step="500"></div>
+   <div><label>Planned steps per day</label><input id="flmSteps" class="input" type="number" min="1000" max="30000" step="500"></div>
    <div><label>Maintenance before extra activity</label><input id="flmBase" class="input" type="number" min="1000" max="4000" step="25"></div>
-   <div><label>Steps already included</label><input id="flmBaseSteps" class="input" type="number" min="0" max="30000" step="500"></div>
+   <div><label>Steps already included in maintenance</label><div class="flm-small">If your 2,000 kcal baseline already assumes 5,000 steps, leave this at 5,000. Only steps above or below this are adjusted.</div><input id="flmBaseSteps" class="input" type="number" min="0" max="30000" step="500"></div>
    <div><label>Gym sessions per week</label><input id="flmSessions" class="input" type="number" min="0" max="7" step="1"></div>
    <div style="grid-column:1/-1"><div class="row between"><label for="flmUtil" style="margin:0">Fat-loss model utilisation</label><b id="flmUtilLabel">100%</b></div><input id="flmUtil" type="range" min="50" max="100" step="5" value="100" style="width:100%;margin-top:8px"><div class="flm-small">Set to 100% as requested. This controls how much of the modelled fat-energy ceiling is used in the calorie calculation.</div></div>
   </div>
   <div class="row between" style="margin-top:12px;flex-wrap:wrap"><label class="flm-toggle"><input id="flmEnabled" type="checkbox"> Use this calorie target in Lyse</label><button id="flmSave" class="btn" type="button">Save baseline</button></div>
-  <div class="notice" style="margin-top:12px">Daily activity entries are for tracking what you actually did. They don't force abs or workouts onto set weekdays.</div>
+  <div class="notice" style="margin-top:12px">How it works: planned steps and average gym sessions set your default target. Once you save a check-in, that date switches to your actual steps, workout and work shift. A lower-activity day gets a lower target; a higher-activity day gets a higher target. It does not carry missed steps or calories into tomorrow.</div>
  </div>`);
  if(!$('flmStyles')){const st=document.createElement('style');st.id='flmStyles';st.textContent=`
  #fatLossModel .flm-divider{height:1px;background:var(--border,#e9edf2);margin:15px 0}
@@ -62,7 +63,7 @@ function render(){
  $('flmSteps').value=s.weekly_steps??8000;$('flmBase').value=s.weekly_base??2000;$('flmBaseSteps').value=s.weekly_baselineSteps??5000;$('flmSessions').value=s.weekly_sessions??4;$('flmEnabled').checked=s.fatModelEnabled!==false;$('flmUtil').value=Math.round((s.weekly_util??1)*100);$('flmUtilLabel').textContent=$('flmUtil').value+'%';
  const remaining=(target,used)=>Math.max(0,target-used);
  $('flmSummary').innerHTML=`
- <div class="flm-primary"><span class="flm-small">Daily calorie target</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">You've logged ${fmt(x.k)} kcal · ${fmt(remaining(m.cal,x.k))} kcal remaining</div></div>
+ <div class="flm-primary"><span class="flm-small">Calorie target for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">${m.activityMode} · ${fmt(m.tdee)} kcal estimated maintenance · ${fmt(x.k)} kcal eaten · ${fmt(remaining(m.cal,x.k))} kcal remaining</div><div class="flm-small" style="margin-top:5px">${m.activityMode==="Actual saved activity"?"This target uses the activity saved for this date.":"This is your planned target until you save this date’s actual activity."}</div><div class="flm-small" style="margin-top:5px">Body-fat estimate used: ${(m.bf*100).toFixed(1)}%</div></div>
  <div class="flm-macros">
   <div class="flm-macro"><span>Protein left</span><b>${n(remaining(m.protein,x.p))} g</b><span>Target ${m.protein} g</span></div>
   <div class="flm-macro"><span>Carbs left</span><b>${n(remaining(m.carbs,x.c))} g</b><span>Target ${n(m.carbs)} g</span></div>
