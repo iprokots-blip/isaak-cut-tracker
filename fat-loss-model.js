@@ -121,8 +121,8 @@
     $('fatModelDaily').innerHTML=dayHtml(m);
     $('fatModelWeekly').innerHTML=weeklyHtml(d);
     $('fatModelComplete').onclick=()=>{
-      state.activities=state.activities||{};
-      state.activities[d]=state.activities[d]||{steps:0,workout:'',minutes:0};
+      if(!state.activities?.[d]){alert('Save the day’s Check-in first so steps and training are recorded.');return;}
+      if(!state.activities[d].fatModelComplete&&totals(d).k===0&&!confirm('No food calories are logged for this date. Mark it complete only if that is accurate. Continue?'))return;
       state.activities[d].fatModelComplete=!state.activities[d].fatModelComplete;
       save();renderAll();
     };
