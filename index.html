@@ -36,14 +36,14 @@
 <h3>Movement & training</h3>
 <label>Steps</label><input id="steps" class="input" type="number" min="0" max="100000" step="100" placeholder="e.g. 8000">
 <label>Workout</label><select id="workout" class="input"><option value=""></option><option>Push</option><option>Legs</option><option>Pull</option><option>Arms / Shoulders / Biceps</option><option>Upper</option><option>Rest</option></select>
-<div class="grid g2"><div><label>Workout intensity</label><select id="intensity" class="input"><option>Light</option><option selected>Moderate</option><option>Hard</option><option>Very Hard</option></select></div><div><label>Workout minutes</label><input id="mins" class="input" type="number" min="0" max="600" step="5" placeholder="e.g. 60"></div></div>
+<label style="display:flex;align-items:center;gap:8px;margin:10px 0;color:#101828;font-size:13px"><input id="abs" type="checkbox" style="width:18px;height:18px"> Abs session</label><div class="grid g2"><div><label>Workout intensity</label><select id="intensity" class="input"><option>Light</option><option selected>Moderate</option><option>Hard</option><option>Very Hard</option></select></div><div><label>Workout minutes</label><input id="mins" class="input" type="number" min="0" max="600" step="5" placeholder="e.g. 60"></div></div>
 <div id="workMount"></div>
 <button id="savecheck" class="btn" type="button" style="margin-top:14px;width:100%">Save check-in & update targets</button>
 <div id="checkmsg" class="notice success hidden" style="margin-top:10px">Check-in saved and syncing.</div>
 </div>
 <div class="card">
 <h3 style="margin-top:0">Today's activity estimate</h3>
-<div id="activityNow" class="notice">Enter steps and training to estimate activity.</div>
+<div id="activityNow" class="notice">Enter steps and training to estimate activity.</div><div id="dailyActivityHistory"></div>
 <div style="height:1px;background:#eef2f7;margin:15px 0"></div>
 <h3>What this updates</h3>
 <div class="foodrow"><span>Fat-mass estimate</span><b>From latest weight</b></div>
