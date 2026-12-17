@@ -26,7 +26,7 @@
 <div class="card"><h3>Daily summary</h3><div id="summary"></div></div>
 </section>
 <section id="checkin" class="page">
-<div class="row between" style="margin-bottom:12px"><div><h2 style="margin:0;font-size:20px">Daily check-in</h2><div class="muted">Log your weight and activity for the selected date.</div></div><input id="checkinDate" class="input" type="date" style="width:auto"></div>
+<div class="row between" style="margin-bottom:12px"><div><h2 style="margin:0;font-size:20px">Activity check-in</h2><div class="muted">Record actual steps, training and weigh-ins. Your weekly calorie target is already set.</div></div><input id="checkinDate" class="input" type="date" style="width:auto"></div>
 <div class="grid g2">
 <div class="card">
 <div class="section-title"><div><h3 style="margin:0">Body weight</h3><div class="muted">Use a consistent morning weigh-in when possible.</div></div><span class="pill">Daily</span></div>
@@ -153,9 +153,9 @@ window.deleteCustomFood=id=>{const f=state.foods.find(x=>x.id===id);if(!f||!(f.c
 let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='undefined'&&state){if(!melInitialised){melInitialised=true;state.selectedDate=melToday()}renderAll();clearInterval(readyTimer)}},120);
 </script>
 <script src="./library-additions.js?v=3"></script>
-<script src="./target-editor.js?v=1"></script>
+
 <script src="./goal-colors.js?v=2"></script>
-<script src="./fat-loss-model.js?v=2"></script>
+<script src="./fat-loss-model.js?v=3"></script>
 <script src="./scan-addon.js?v=11"></script>
 <script src="./scan-actions.js?v=2"></script>
 </body>
