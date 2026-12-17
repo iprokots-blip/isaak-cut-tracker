@@ -12,6 +12,56 @@
 <style>
 *{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{margin:0;background:#f5f7fb;color:#101828;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:1080px;margin:auto;padding:16px 14px 94px;min-width:0}.top,.row{display:flex;gap:9px;align-items:center;min-width:0}.top,.between{justify-content:space-between}.top h1{margin:0;font-size:24px}.top>*,.row>*,.card>*,.foodrow>*,.logrow>*{min-width:0}.muted,.small{color:#667085;font-size:12px;overflow-wrap:anywhere}.pill{padding:7px 10px;border-radius:999px;background:#e7edf7;font-weight:700}.pill.live{background:#dcfce7;color:#166534}.tabs{display:flex;gap:5px;background:#fff;padding:6px;border-radius:14px;position:sticky;top:7px;z-index:9;margin:14px 0;box-shadow:0 6px 22px #0f172a12;min-width:0}.tabs button{flex:1;min-width:0;border:0;background:none;padding:10px;border-radius:10px;font-weight:700;color:#667085}.tabs button.on,.btn{background:#0b1630;color:#fff}.page{display:none;min-width:0}.page.on{display:block}.grid{display:grid;gap:12px;min-width:0}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.card{background:#fff;border:1px solid #dfe5ef;border-radius:16px;padding:15px;margin-bottom:12px;min-width:0;overflow:hidden}.card h3{margin-top:0}.kpi b{display:block;font-size:24px;overflow-wrap:anywhere}.kpi span{font-size:11px;color:#667085}.input{width:100%;min-width:0;max-width:100%;border:1px solid #dfe5ef;border-radius:10px;padding:10px;background:#fff}.btn{border:0;border-radius:10px;padding:10px 12px;font-weight:700;max-width:100%;white-space:normal}.btn.alt{background:#fff;color:#101828;border:1px solid #dfe5ef}.btn.remove{background:#fff;color:#b42318;border:1px solid #f3b5ae}.search{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:8px;min-width:0}.scroll{max-height:520px;overflow:auto;overflow-x:hidden}.foodrow,.logrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid #eef2f7;padding:10px 0;min-width:0}.notice{padding:10px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:12px;overflow-wrap:anywhere}.warn{background:#fef3c7;color:#92400e}.danger{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}.auth{position:fixed;inset:0;background:#0b1630cc;display:flex;align-items:center;justify-content:center;padding:18px;z-index:99}.authbox{max-width:420px;width:100%;background:#fff;border-radius:20px;padding:22px;min-width:0}.hidden{display:none!important}label{display:block;font-size:11px;color:#667085;font-weight:700;margin:8px 0 4px}canvas{width:100%;max-width:100%;height:260px}.macro{font-weight:700;font-size:12px;text-align:right;overflow-wrap:anywhere;white-space:normal}.foodactions{display:flex;gap:8px;align-items:center;justify-content:flex-end;min-width:0}.foodactions .macro{min-width:0}.foodactions .btn{flex:0 0 auto}.stat{background:#f8fafc;border:1px solid #e6eaf0;border-radius:12px;padding:11px;min-width:0}.stat span{display:block;font-size:11px;color:#667085}.stat b{display:block;font-size:18px;margin-top:3px;overflow-wrap:anywhere}.progress-track{height:18px;border-radius:999px;background:#e8edf5;overflow:hidden;margin:10px 0}.progress-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#0b1630,#475f91);transition:width .35s ease}.big-num{font-size:28px;font-weight:800}.section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.tinycaps{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#667085;font-weight:800}.activity-range{font-size:20px;font-weight:800}.spacer8{height:8px}
 #checkin .checkin-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,180px);gap:12px;align-items:end;margin-bottom:12px}#checkin .checkin-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:12px}#checkin .card{min-width:0;width:100%}#checkin input:not([type=checkbox]),#checkin select{display:block;width:100%;min-width:0;max-width:100%}#checkin .row,#checkin .grid{min-width:0}@media(max-width:720px){#checkin .checkin-head{grid-template-columns:minmax(0,1fr);align-items:stretch}#checkin .checkin-grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:12px 10px 88px}.top,.between{flex-wrap:wrap}.top h1{font-size:21px}.top>.row{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}.g2,.g3{grid-template-columns:minmax(0,1fr)}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.search{grid-template-columns:minmax(0,1fr)}.card{padding:12px;border-radius:14px}.kpi b{font-size:20px}.input{font-size:16px}.tabs{position:fixed;bottom:0;top:auto;left:0;right:0;margin:0;border-radius:14px 14px 0 0;padding-bottom:calc(6px + env(safe-area-inset-bottom))}.tabs button{font-size:12px;padding:10px 6px}.foodrow,.logrow{grid-template-columns:minmax(0,1fr) auto}.foodrow b,.logrow b{overflow-wrap:anywhere}.macro{max-width:42vw}.foodactions{max-width:48vw;flex-wrap:wrap;justify-content:flex-end}.foodactions .macro{max-width:100%}#lib .foodrow,#foods .foodrow,#logs .logrow{grid-template-columns:minmax(0,1fr)}#lib .foodactions,#foods .btn,#logs .btn{justify-self:start;max-width:100%}#lib .foodactions{width:100%;justify-content:space-between;flex-wrap:wrap}#lib .macro{max-width:100%;text-align:left}#date{max-width:155px}.authbox{max-width:100%;padding:18px}.stat b{font-size:16px}.big-num{font-size:24px}}
+
+/* Lyse app polish: clearer hierarchy, calmer surfaces, and compact responsive controls. */
+:root{--lyse-ink:#172033;--lyse-muted:#748096;--lyse-line:#e6eaf1;--lyse-surface:#fff;--lyse-tint:#f4f6fb;--lyse-accent:#5269d8}
+body{background:#f3f5fa;color:var(--lyse-ink);letter-spacing:-.01em}
+.wrap{max-width:1120px;padding-top:22px}
+.top{padding:4px 2px 12px}
+.top h1{font-size:27px;letter-spacing:-.045em;font-weight:800}
+.top .muted{margin-top:3px}
+.tabs{border:1px solid #e8ebf2;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border-radius:16px;padding:5px;gap:4px}
+.tabs button{border-radius:11px;transition:background .18s,color .18s,transform .18s}
+.tabs button.on{background:#17233f;color:#fff;box-shadow:0 3px 9px #17233f22}
+.card{border:1px solid var(--lyse-line);border-radius:18px;padding:17px;box-shadow:0 5px 18px #17233f08;transition:box-shadow .18s,border-color .18s}
+.card h3{font-size:15px;letter-spacing:-.02em;margin-bottom:12px}
+.input{border-color:#dfe4ed;border-radius:11px;min-height:42px;color:var(--lyse-ink);transition:border-color .15s,box-shadow .15s}
+.input:focus{outline:none;border-color:#8291e8;box-shadow:0 0 0 3px #5269d81c}
+.btn{border-radius:11px;background:#26375f;transition:transform .15s,filter .15s}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:scale(.98)}
+.btn.alt{background:#fff}
+.notice{border-radius:12px;line-height:1.5}
+.pill{border-radius:999px}
+#checkin .checkin-head{padding:5px 2px 12px}
+#checkin .checkin-head h2{font-size:23px!important;letter-spacing:-.04em}
+#checkin .checkin-grid{align-items:start;gap:14px}
+#checkin .checkin-grid>.card:first-child{background:linear-gradient(180deg,#fff 0%,#fcfcff 100%)}
+#checkin .checkin-grid>.card:nth-child(2){position:sticky;top:78px}
+#checkin label{font-size:11px;letter-spacing:.015em;color:#667085}
+#checkin #bodyFatEstimate{font-weight:700}
+#checkin #savecheck{min-height:46px;font-size:14px;box-shadow:0 5px 12px #26375f20}
+#checkin .section-title{margin-bottom:10px}
+#checkin .checkin-grid .card>h3{margin-top:0}
+#fatLossModel{border-color:#dfe4f3;background:linear-gradient(145deg,#fff 0%,#fafbff 100%);box-shadow:0 8px 28px #24345b0b}
+#fatLossModel .flm-primary{background:#f3f5fc;border-color:#e6eaf5;border-radius:15px}
+#fatLossModel .flm-primary strong{font-size:32px;letter-spacing:-.045em;color:#182746}
+#fatLossModel .flm-macro{background:#fff;border-color:#e8ebf2;border-radius:12px;padding:11px}
+#fatLossModel .flm-macro b{font-size:18px;letter-spacing:-.025em}
+#fatLossModel .flm-settings{gap:12px}
+#fatLossModel .flm-settings>div{background:#fafbfe;border:1px solid #edf0f5;border-radius:12px;padding:10px}
+#fatLossModel .flm-settings>div:last-child{background:transparent;border:0;padding:4px 0}
+#fatLossModel .flm-settings input.input{margin-top:6px}
+#fatLossModel #flmSave{min-width:130px}
+@media(max-width:720px){
+ .wrap{padding:12px 10px 94px}
+ .top h1{font-size:24px}
+ .tabs{box-shadow:0 -5px 22px #17233f12;border:1px solid #e8ebf2}
+ .card{padding:14px;border-radius:16px}
+ #checkin .checkin-grid>.card:nth-child(2){position:static}
+ #fatLossModel .flm-primary strong{font-size:29px}
+}
+
 </style>
 </head>
 <body>
@@ -150,7 +200,19 @@ renderTargets=function(){};
 charts=function(){let ds=[],w=[],cal=[];for(let i=29;i>=0;i--){let d=addMel(melToday(),-i);ds.push(d);w.push(state.weights?.[d]?.weight??NaN);cal.push(totals(d).k||NaN)}let t=target();line('wc',w,ds.map(d=>{let total=Math.max(1,daysMel(state.settings.startDate,state.settings.goalDate)),p=clamp(daysMel(state.settings.startDate,d)/total,0,1);return state.settings.startWeight+(state.settings.goalWeight-state.settings.startWeight)*p}));line('cc',cal,ds.map(()=>t.cal));renderProgressExtras()};
 renderAll=function(){renderToday();renderFoods();renderTargets();renderProgressExtras();if($('progress').classList.contains('on'))charts()};
 
-$('savecheck').onclick=()=>{const d=state.selectedDate||melToday(),w=+$('weight').value;if(w)state.weights[d]={weight:w,note:''};else delete state.weights[d];state.activities=state.activities||{};state.activities[d]={steps:$('steps').value===""?null:+$('steps').value,workout:$('workout').value,minutes:+$('mins').value||0,intensity:$('intensity').value||'Moderate'};save();renderAll();const m=$('checkmsg');m.textContent=`Check-in saved. Targets recalculated from ${num(weight(melToday()),1)} kg and syncing.`;m.classList.remove('hidden');clearTimeout(window.__checkMsgTimer);window.__checkMsgTimer=setTimeout(()=>m.classList.add('hidden'),3000)};
+$('savecheck').onclick=()=>{
+ const d=state.selectedDate||melToday(),wInput=$('weight').value.trim(),w=wInput===""?null:Number(wInput);
+ const bfInput=$('bodyFatEstimate').value.trim(),bf=bfInput===""?null:Number(bfInput);
+ if(wInput!==""&&(!Number.isFinite(w)||w<30||w>300)){alert('Enter a valid weight between 30 and 300 kg.');return}
+ if(bfInput!==""&&(!Number.isFinite(bf)||bf<3||bf>65)){alert('Enter a body-fat estimate between 3% and 65%.');return}
+ state.weights=state.weights||{};if(w===null)delete state.weights[d];else state.weights[d]={...(state.weights[d]||{}),weight:w};
+ state.bodyFatEstimates=state.bodyFatEstimates||{};
+ if(bf===null)delete state.bodyFatEstimates[d];else state.bodyFatEstimates[d]=bf;
+ state.activities=state.activities||{};
+ state.activities[d]={...(state.activities[d]||{}),steps:$('steps').value===""?null:+$('steps').value,workout:$('workout').value,minutes:+$('mins').value||0,intensity:$('intensity').value||'Moderate',abs:$('abs')?.checked||false};
+ save();renderAll();
+ const m=$('checkmsg');m.textContent=`Saved for ${prettyDate(d)} · body fat ${bf===null?'cleared':bf.toFixed(1)+'%'} · targets recalculated and syncing.`;m.classList.remove('hidden');clearTimeout(window.__checkMsgTimer);window.__checkMsgTimer=setTimeout(()=>m.classList.add('hidden'),3500);
+};
 /* Legacy save-target handler removed with the retired goal form. */
 $('date').onchange=e=>{state.selectedDate=e.target.value;save();renderAll()};$('q').oninput=searchFoods;$('cat').onchange=searchFoods;$('libq').oninput=renderFoods;
 
