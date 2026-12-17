@@ -14,7 +14,7 @@ function calc(){
  const bfRows=Object.entries(state.bodyFatEstimates||{}).filter(([date,v])=>date<=d&&Number(v)>0).sort((a,b)=>a[0].localeCompare(b[0]));
  const bf=Math.max(.03,Math.min(.65,bfRows.length?Number(bfRows[bfRows.length-1][1])/100:Number(s.fatModelBodyFat??s.bodyFat)||.19));
  const bmr=10*w+6.25*(Number(s.heightCm)||169)-5*(Number(s.age)||21)+5;
- if(!s._sedentaryBaselineV2){if(Number(s.weekly_base)===2000)s.weekly_base=1910;s._sedentaryBaselineV2=true;}
+ if(!s._sedentaryBaselineV2){if(!Number(s.weekly_base)||Number(s.weekly_base)===2000)s.weekly_base=1910;s._sedentaryBaselineV2=true;if(typeof save==="function")save();}
  const base=Number(s.weekly_base)||1910,baseSteps=Number(s.weekly_baselineSteps)||5000;
  const low=Math.max(0,Number(s.weekly_steps_low??6000)),high=Math.max(low,Number(s.weekly_steps_high??10000)),usualSteps=(low+high)/2;
  const sessions=Math.max(0,Math.min(7,Number(s.weekly_sessions??4)));
@@ -26,7 +26,7 @@ function calc(){
   const actualSteps=a.steps===null||a.steps===undefined||a.steps===""?usualSteps:Math.max(0,Number(a.steps)||0);
   const actualStepAdj=(actualSteps-baseSteps)*stepRate;
   const mins=Math.max(0,Number(a.minutes)||(a.workout&&a.workout!=="Rest"?60:0)),hasWorkout=!!a.workout&&a.workout!=="Rest"&&mins>0;
-  const workout=hasWorkout?Math.max(0,((metMap[a.intensity]||8)-1)*3.5*wt(date)/200*mins):0;
+  const workout=hasWorkout?Math.max(0,((metMap[a.intensity]||4.5)-1)*3.5*wt(date)/200*mins):0;
   let workExtra=0;const work=typeof window.workEstimate==="function"?window.workEstimate(date):null;
   if(work?.active)workExtra=a.workStepsOverlap!==false?Math.max(0,(Number(work.mid)||0)-Math.max(0,actualSteps-baseSteps)*stepRate):Number(work.mid)||0;
   return actualStepAdj+workout+workExtra;
@@ -80,7 +80,7 @@ function render(){
  if(!ensure())return;
  const s=S(),m=calc(),d=day(),x=typeof totals==='function'?totals(d):{k:0,p:0,c:0,f:0};
  $('flmStepsLow').value=s.weekly_steps_low??6000;$('flmStepsHigh').value=s.weekly_steps_high??10000;
- $('flmBase').value=s.weekly_base??2000;$('flmBaseSteps').value=s.weekly_baselineSteps??5000;$('flmSessions').value=s.weekly_sessions??4;
+ $('flmBase').value=s.weekly_base??1910;$('flmBaseSteps').value=s.weekly_baselineSteps??5000;$('flmSessions').value=s.weekly_sessions??4;
  $('flmEnabled').checked=s.fatModelEnabled!==false;$('flmUtil').value=Math.round((s.weekly_util??1)*100);$('flmUtilLabel').textContent=$('flmUtil').value+'%';
  const remaining=(target,used)=>Math.max(0,target-used);
  $('flmSummary').innerHTML=`
