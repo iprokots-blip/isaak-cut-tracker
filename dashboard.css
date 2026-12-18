@@ -1,0 +1,134 @@
+body {
+  background: #f4f6f8;
+  color: #162d39;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+.wrap {
+  max-width: 1180px;
+}
+.top h1,
+.authbox h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 30px;
+  letter-spacing: -0.055em;
+}
+.top h1:before,
+.authbox h2:before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  background: #08786a
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 9v13h15M13 16l4-5 3 3 5-7' stroke='white' fill='none' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  border-radius: 10px;
+}
+.tabs button.on,
+.btn:not(.alt) {
+  background: #09695f;
+  color: white;
+}
+.tabs button:not(.on):hover,
+.foodrow:hover {
+  background: #f0f8f6;
+}
+.card,
+.tabs,
+.authbox {
+  border: 1px solid #dde5e9;
+  box-shadow: 0 2px 4px #15394906;
+  border-radius: 14px;
+}
+.card h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.muted,
+.small {
+  color: #536675;
+}
+#dateText {
+  font-size: clamp(18px, 3vw, 24px);
+  letter-spacing: -0.035em;
+}
+#kpis .kpi {
+  position: relative;
+  min-width: 0;
+  text-align: left;
+  padding: 18px;
+  border-top: 4px solid var(--tone, #98a6b1) !important;
+}
+#kpis .goal-under {
+  --tone: #d79619;
+}
+#kpis .goal-on {
+  --tone: #229663;
+}
+#kpis .goal-over {
+  --tone: #cf5454;
+}
+#kpis .kpi b {
+  display: block;
+  font-size: clamp(19px, 2.3vw, 28px);
+  letter-spacing: -0.04em;
+  margin: 8px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+#kpis .kpi span:first-child {
+  font-weight: 700;
+  font-size: 13px;
+  color: #364958;
+}
+#kpis .goal-state {
+  float: right;
+}
+#kpis .kpi span:nth-child(3) {
+  display: inline-block;
+  font-size: 12px;
+  color: #52616f;
+}
+.foodrow,
+.logrow {
+  padding: 13px 4px;
+  line-height: 1.5;
+}
+.auth {
+  background:
+    radial-gradient(ellipse at top, #d9f0eb, transparent 65%), #f3f6f8;
+}
+.authbox {
+  padding: 30px;
+  box-shadow: 0 22px 60px #19365014;
+}
+.authbox .row button {
+  flex: 1;
+}
+.input:focus,
+button:focus-visible {
+  outline: 2px solid #08786a;
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  #kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  #kpis .kpi {
+    padding: 12px;
+  }
+  #kpis .kpi .goal-state {
+    float: none;
+    display: flex;
+  }
+  #today > .row {
+    gap: 8px;
+  }
+  .authbox {
+    padding: 20px;
+  }
+}

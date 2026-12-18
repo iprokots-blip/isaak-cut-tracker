@@ -111,13 +111,13 @@ function render(){
  };
 }
 function install(){
- if(typeof state==='undefined'||!state||typeof target!=='function'||typeof renderTargets!=='function')return false;
+ if(typeof target!=='function'||typeof renderTargets!=='function')return false;
  if(window.__lyseDailyPlanInstalled)return true;window.__lyseDailyPlanInstalled=true;
  const oldTarget=target;
  target=function(){const t=oldTarget(),m=calc();if(S().fatModelEnabled===false)return t;const def=Math.max(0,m.tdee-m.cal),dl=def/7700;return{...t,maint:m.tdee,cal:m.cal,def,dailyLoss:dl,weeklyDef:def*7,weeklyLoss:dl*7,pro:m.protein,fat:m.fat,carb:m.carbs,raw:m.cal,st:'7-DAY ACTIVITY AVERAGE ACTIVE',weeklyModel:m}};
  renderTargets=function(){render()};
  const oldToday=renderToday;renderToday=function(){oldToday.apply(this,arguments);render()};
- render();return true;
+ if(state)render();return true;
 }
 if(!install()){let tries=0;const timer=setInterval(()=>{if(install()||++tries>180)clearInterval(timer)},100)}
 })();
