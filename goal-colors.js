@@ -2,7 +2,7 @@
 (function installGoalColours(){
   const STYLE_ID='lyse-goal-colours';
   const install=()=>{
-    if(typeof renderToday!=='function' || typeof state==='undefined' || !state || !document.getElementById('kpis')) return false;
+    if(typeof renderToday!=='function' || !document.getElementById('kpis')) return false;
     if(window.__lyseGoalColoursInstalled) return true;
     window.__lyseGoalColoursInstalled=true;
 
@@ -16,6 +16,7 @@
         #kpis .kpi.goal-over{background:#fff5f5;border-color:#f2cece;box-shadow:0 1px 0 rgba(239,68,68,.04)}
         #kpis .goal-state{display:inline-flex;align-items:center;gap:5px;margin-top:5px;font-size:10px;font-weight:800;letter-spacing:.02em}
         #kpis .goal-state:before{content:'';width:6px;height:6px;border-radius:50%;display:inline-block;background:currentColor;opacity:.7}
+        #kpis .goal-unset .goal-state{color:#52616f}
         #kpis .goal-under .goal-state{color:#a16207}
         #kpis .goal-on .goal-state{color:#268344}
         #kpis .goal-over .goal-state{color:#b83a3a}
@@ -25,7 +26,7 @@
 
     function classify(name,current,target){
       current=+current||0; target=+target||0;
-      if(target<=0) return {cls:'',label:''};
+      if(target<=0) return {cls:'goal-unset',label:'No target'};
       const ratio=current/target;
       let low=.90, high=1.05;
       if(name==='Calories'){low=.95;high=1.02}
@@ -66,7 +67,7 @@
       return r;
     };
 
-    applyGoalColours();
+    if(state) applyGoalColours();
     return true;
   };
 

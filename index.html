@@ -63,16 +63,17 @@ body{background:#f3f5fa;color:var(--lyse-ink);letter-spacing:-.01em}
 }
 
 </style>
+<link rel="stylesheet" href="./dashboard.css">
 </head>
 <body>
-<div id="auth" class="auth"><div class="authbox"><h2>Lyse</h2><p class="muted">Use the same account on your phone and laptop. Everything syncs automatically.</p><label>Email</label><input id="email" class="input" type="email" autocomplete="email"><label>Password</label><input id="pass" class="input" type="password" autocomplete="current-password"><div id="amsg" class="notice" style="margin:10px 0">First time? Create an account, then use the same login everywhere.</div><div class="row"><button id="signin" class="btn" type="button">Sign in</button><button id="signup" class="btn alt" type="button">Create account</button></div></div></div>
+<div id="auth" class="auth"><div class="authbox"><h2>Lyse</h2><p class="muted">Use the same account on your phone and laptop. Your diary syncs across devices.</p><label>Email</label><input id="email" class="input" type="email" autocomplete="email"><label>Password</label><input id="pass" class="input" type="password" autocomplete="current-password"><div id="amsg" class="notice" style="margin:10px 0">First time? Create an account, then use the same login everywhere.</div><div class="row"><button id="signin" class="btn" type="button">Sign in</button><button id="signup" class="btn alt" type="button">Create account</button></div></div></div>
 <div class="wrap">
-<div class="top"><div><h1>Lyse</h1><div class="muted">Melbourne time · live synced across devices</div></div><div class="row"><span id="sync" class="pill">Offline</span><button id="signout" class="btn alt hidden" type="button">Sign out</button></div></div>
+<div class="top"><div><h1>Lyse</h1><div class="muted">Nutrition tracker</div></div><div class="row"><span id="sync" class="pill">Offline</span><button id="signout" class="btn alt hidden" type="button">Sign out</button></div></div>
 <div class="tabs"><button data-p="today" class="on" type="button">Today</button><button data-p="foods" type="button">Foods</button><button data-p="scan" type="button">Scan</button><button data-p="progress" type="button">Progress</button><button data-p="checkin" type="button">Plan & Daily</button></div>
 <section id="today" class="page on">
-<div class="row between"><div><b id="dateText"></b><div class="muted">Dates use Australia/Melbourne time. You can still move backward or forward.</div></div><input id="date" class="input" type="date" style="width:auto"></div>
+<div class="row between"><div><b id="dateText"></b><div class="muted">Melbourne time</div></div><input id="date" class="input" type="date" style="width:auto"></div>
 <div id="kpis" class="grid g4" style="margin-top:12px"></div>
-<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Log food</h3><div class="search"><input id="q" class="input" placeholder="Search 1,000 foods"><select id="cat" class="input"><option value="">All categories</option></select></div><div id="foods" class="scroll"></div></div><div class="card"><h3>Logged</h3><div id="logs"></div></div></div>
+<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Log food</h3><div class="search"><input id="q" class="input" placeholder="Search foods and servings"><select id="cat" class="input"><option value="">All categories</option></select></div><div id="foods" class="scroll"></div></div><div class="card"><h3>Food diary</h3><div id="logs"></div></div></div>
 <div class="card"><h3>Daily summary</h3><div id="summary"></div></div>
 </section>
 <section id="checkin" class="page">
@@ -110,7 +111,8 @@ body{background:#f3f5fa;color:var(--lyse-ink);letter-spacing:-.01em}
 </section>
 
 </div>
-<script src="./app.js?v=34"></script>
+<script src="./app.js?v=35"></script>
+<script src="./sync.js"></script>
 <script>
 /* Protected cloud sync: local edits cannot be replaced by an older cloud pull before saving. */
 let syncDirty=false,localSyncVersion=0,savedSyncVersion=0,lastLocalChange=0;
@@ -120,24 +122,25 @@ async function flushProtectedSave(){
  saving=true;
  const version=localSyncVersion,snapshot=JSON.parse(JSON.stringify(state));
  try{
-  await jsonFetch('/rest/v1/app_state?user_id=eq.'+encodeURIComponent(user.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({state:snapshot,updated_at:new Date().toISOString()})},true);
+  await writeSnapshot(snapshot);
   savedSyncVersion=Math.max(savedSyncVersion,version);
   if(savedSyncVersion>=localSyncVersion){syncDirty=false;status('Live','live')}else{status('Syncing…');clearTimeout(timer);timer=setTimeout(flushProtectedSave,60)}
  }catch(e){syncDirty=true;status('Sync error');console.error(e);clearTimeout(timer);timer=setTimeout(flushProtectedSave,1500)}finally{saving=false}
 }
-save=function(){if(!user||!state)return;localSyncVersion++;syncDirty=true;lastLocalChange=Date.now();clearTimeout(timer);status('Syncing…');timer=setTimeout(flushProtectedSave,180)};
+save=function(){if(!user||!state)return;recordLogs();localSyncVersion++;syncDirty=true;lastLocalChange=Date.now();clearTimeout(timer);status('Syncing…');timer=setTimeout(flushProtectedSave,180)};
 let cloudPulling=false;
 pullCloud=async function(){
- if(!user||saving||syncDirty||cloudPulling||Date.now()-lastLocalChange<800)return;
- cloudPulling=true;const versionAtStart=localSyncVersion;
+ if(!user||!state||saving||syncDirty||cloudPulling||Date.now()-lastLocalChange<800)return;
+ cloudPulling=true;const owner=user,versionAtStart=localSyncVersion;
  try{
   const rows=await jsonFetch('/rest/v1/app_state?user_id=eq.'+encodeURIComponent(user.id)+'&select=state',{method:'GET'},true);
-  if(syncDirty||saving||versionAtStart!==localSyncVersion)return;
+  if(owner!==user||syncDirty||saving||versionAtStart!==localSyncVersion)return;
   if(rows?.[0]?.state){
    const base=await seed();
-   if(syncDirty||saving||versionAtStart!==localSyncVersion)return;
+   if(owner!==user||syncDirty||saving||versionAtStart!==localSyncVersion)return;
    const incoming=mergeSeed(rows[0].state,base);
-   if(JSON.stringify(incoming)!==JSON.stringify(state)){state=incoming;renderAll();status('Updated','live');setTimeout(()=>{if(!syncDirty&&!saving)status('Live','live')},700)}
+   incoming.selectedDate=state.selectedDate;
+   if(JSON.stringify(incoming)!==JSON.stringify(state)){state=incoming;knownLogs=indexLogs(state.logs||[]);renderAll();status('Updated','live');setTimeout(()=>{if(!syncDirty&&!saving)status('Live','live')},700)}
   }
  }catch(e){if(!syncDirty)status('Offline')}finally{cloudPulling=false}
 };
@@ -172,7 +175,7 @@ function activityEstimate(date){
 searchFoods=function(){let q=$('q').value.toLowerCase().trim(),c=$('cat').value,list=(state.foods||[]).filter(f=>(!q||(`${f.name} ${f.serving} ${f.category||''}`).toLowerCase().includes(q))&&(!c||f.category===c)).slice(0,120);$('foods').innerHTML=list.map(f=>`<div class="foodrow"><div><b>${esc(f.name)}</b><div class="small">${esc(f.serving)} · ${num(f.calories)} kcal · ${num(f.protein,1)}P ${num(f.carbs,1)}C ${num(f.fat,1)}F</div></div><button class="btn" type="button" onclick="addFood('${f.id}')">Add</button></div>`).join('')||'<div class="notice">No matching foods.</div>'};
 
 renderToday=function(){
- const d=state.selectedDate||melToday();$('date').value=d;$('dateText').textContent=longDate(d);const t=target(),x=totals(d),a=[["Calories",x.k,t.cal,"kcal"],["Protein",x.p,t.pro,"g"],["Carbs",x.c,t.carb,"g"],["Fat",x.f,t.fat,"g"]];
+ const d=state.selectedDate||melToday();$('date').value=d;$('checkinDate').value=d;$('dateText').textContent=longDate(d);const t=target(),x=totals(d),a=[["Calories",x.k,t.cal,"kcal"],["Protein",x.p,t.pro,"g"],["Carbs",x.c,t.carb,"g"],["Fat",x.f,t.fat,"g"]];
  $('kpis').innerHTML=a.map(v=>`<div class="card kpi"><span>${v[0]}</span><b>${num(v[1],v[0]==='Calories'?0:1)} ${v[3]}</b><span>Target ${num(v[2],v[0]==='Calories'?0:1)}</span></div>`).join('');
  $('logs').innerHTML=logs(d).map(l=>`<div class="logrow"><div><b>${esc(l.foodName)}</b><div class="small">${num(l.qty,2)} × ${esc(l.serving||'serve')} · ${num(l.calories)} kcal · ${num(l.protein,1)}P ${num(l.carbs,1)}C ${num(l.fat,1)}F</div></div><button class="btn alt" type="button" onclick="delLog('${l.id}')">Remove</button></div>`).join('')||'<div class="notice">Nothing logged yet.</div>';
  const wr=state.weights?.[d]?.weight??'',ac=state.activities?.[d]||{};$('weight').value=wr;$('bodyFatEstimate').value=state.bodyFatEstimates?.[d]??'';$('steps').value=ac.steps??'';$('workout').value=ac.workout||'';$('mins').value=ac.minutes||'';$('intensity').value=ac.intensity||'Very Hard';$('abs').checked=!!ac.abs;
@@ -214,20 +217,18 @@ $('savecheck').onclick=()=>{
  const m=$('checkmsg');m.textContent=`Saved for ${prettyDate(d)} · body fat ${bf===null?'cleared':bf.toFixed(1)+'%'} · targets recalculated and syncing.`;m.classList.remove('hidden');clearTimeout(window.__checkMsgTimer);window.__checkMsgTimer=setTimeout(()=>m.classList.add('hidden'),3500);
 };
 /* Legacy save-target handler removed with the retired goal form. */
-$('date').onchange=e=>{state.selectedDate=e.target.value;save();renderAll()};$('q').oninput=searchFoods;$('cat').onchange=searchFoods;$('libq').oninput=renderFoods;
+$('date').onchange=e=>{state.selectedDate=e.target.value||melToday();renderAll()};$('q').oninput=searchFoods;$('cat').onchange=searchFoods;$('libq').oninput=renderFoods;
 
 $('showAdd').onclick=()=>{$('addfood').classList.remove('hidden');$('showAdd').textContent='Custom food form open';setTimeout(()=>{$('addfood').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('fn').focus(),300)},30)};
 $('closeAdd').onclick=()=>{$('addfood').classList.add('hidden');$('showAdd').textContent='Add custom food';$('showAdd').scrollIntoView({behavior:'smooth',block:'center'})};
 $('addf').onclick=()=>{let p=+$('fp').value||0,c=+$('fc').value||0,f=+$('ff').value||0,n=$('fn').value.trim();if(!n)return alert('Enter a food name.');let k=$('fk').value===''?p*4+c*4+f*9:+$('fk').value;state.foods.unshift({id:'f_'+Date.now(),name:n,serving:$('fs').value||'1 serve',calories:k,protein:p,carbs:c,fat:f,category:'Custom',source:'Custom'});['fn','fs','fp','fc','ff','fk'].forEach(i=>$(i).value='');save();renderAll();const m=$('foodmsg');m.textContent='Custom food added and syncing.';m.classList.remove('hidden');setTimeout(()=>m.classList.add('hidden'),2600)};
 window.deleteCustomFood=id=>{const f=state.foods.find(x=>x.id===id);if(!f||!(f.category==='Custom'||f.source==='Custom'||f.source==='Estimated from photo'))return;if(!confirm(`Remove "${f.name}" from your food library? Existing logged entries will stay in your history.`))return;state.foods=state.foods.filter(x=>x.id!==id);save();renderAll();const m=$('foodmsg');m.textContent='Custom food removed and syncing.';m.classList.remove('hidden');setTimeout(()=>m.classList.add('hidden'),2600)};
 
-/* Default to today's Melbourne date on each fresh app load, and persist it before cloud polling can restore an older date. */
-let melInitialised=false;const readyTimer=setInterval(()=>{if(typeof state!=='undefined'&&state&&typeof user!=='undefined'&&user&&$('auth').classList.contains('hidden')){if(!melInitialised){melInitialised=true;const today=melToday();if(state.selectedDate!==today){state.selectedDate=today;save()}}renderAll();clearInterval(readyTimer)}},120);
 </script>
 <script src="./library-additions.js?v=3"></script>
 
-<script src="./goal-colors.js?v=2"></script>
-<script src="./fat-loss-model.js?v=10"></script>
+<script src="./goal-colors.js?v=3"></script>
+<script src="./fat-loss-model.js?v=11"></script>
 <script src="./scan-addon.js?v=11"></script>
 <script src="./scan-actions.js?v=2"></script>
 </body>
