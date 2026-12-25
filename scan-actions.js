@@ -66,36 +66,39 @@
    wrap.innerHTML='<div id="scanMacroTable" class="scan-ingredient-list"></div><div id="scanActionStatus" class="notice hidden" style="margin-top:12px"></div><div class="scan-actions"><button id="scanLogMeal" class="btn" type="button" disabled>Log meal</button><button id="scanAddLibrary" class="btn alt" type="button" disabled>Quick add to Custom</button><button id="scanDismiss" class="btn remove" type="button" aria-label="Cancel" title="Cancel" style="font-size:20px;padding:8px">×</button></div>';
    results.appendChild(wrap);
    const table=document.getElementById('scanMacroTable'),message=document.getElementById('scanActionStatus'),log=document.getElementById('scanLogMeal'),add=document.getElementById('scanAddLibrary');
-   let current=[];
+   let current=[],logged=false,addedToLibrary=false;
    function say(t,bad){message.textContent=t;message.classList.remove('hidden','danger','success');message.classList.add(bad?'danger':'success')}
    function refresh(){
-     current=getItems(raw.textContent);
+     current=getItems(raw.textContent);logged=false;addedToLibrary=false;message.classList.add("hidden");
      if(!current.length){table.innerHTML='<div class="notice warn">No valid separate ingredient macros were returned. Try scanning again and check that the model returns the ingredient JSON format.</div>';log.disabled=true;add.disabled=true;return}
-     const rows=current.map(x=>{
-       const matched=x.productVerification==='matched';
+     const rows=current.map((x,i)=>{
+       const matched=x.productVerification==='matched'&&x.productMatch?.macrosApplied===true;
        const title=[x.brand,x.productName].filter(Boolean).join(' · ');
-       const macro=(value,label)=>'<div class="scan-macro"><div class="scan-macro-value">'+value+'</div><div class="scan-macro-label">'+label+'</div></div>';
-       return '<article class="scan-ingredient"><div class="scan-ingredient-head"><div style="min-width:0"><div class="scan-ingredient-name">'+esc(x.name)+'</div><div class="scan-ingredient-serving">'+esc(x.serving)+'</div></div><span class="'+(matched?'scan-verified':'scan-estimate')+'">'+(matched?'Product matched':'AI estimate')+'</span></div><div class="scan-macros">'+macro(Math.round(x.calories),'kcal')+macro(x.protein.toFixed(1)+'g','Protein')+macro(x.carbs.toFixed(1)+'g','Carbs')+macro(x.fat.toFixed(1)+'g','Fat')+'</div>'+(title?'<div class="scan-product-note">'+esc(title)+'</div>':'')+(x.notes?'<div class="scan-ingredient-note">'+esc(x.notes)+'</div>':'')+'</article>';
+       const macro=(value,label,key)=>'<label class="scan-macro"><span class="scan-macro-label">'+label+'</span><input class="input" type="number" min="0" step="0.1" data-macro="'+key+'" value="'+Number(value).toFixed(1)+'" aria-label="'+label+'"></label>';
+       return '<article data-item="'+i+'" class="scan-ingredient"><div class="scan-ingredient-head"><div style="min-width:0"><div class="scan-ingredient-name">'+esc(x.name)+'</div><div class="scan-ingredient-serving">'+esc(x.serving)+'</div></div><span class="'+(matched?'scan-verified':'scan-estimate')+'">'+(matched?'Product matched':'AI estimate')+'</span></div><div class="scan-macros">'+macro(x.calories,'kcal','calories')+macro(x.protein,'Protein (g)','protein')+macro(x.carbs,'Carbs (g)','carbs')+macro(x.fat,'Fat (g)','fat')+'</div>'+(title?'<div class="scan-product-note">'+esc(title)+'</div>':'')+(x.notes?'<div class="scan-ingredient-note">'+esc(x.notes)+'</div>':'')+'<button class="btn alt" type="button" data-remove="'+i+'">Exclude ingredient</button></article>';
      }).join('');
      table.innerHTML=rows+'<div class="small" style="line-height:1.5;margin-top:2px">Each ingredient is listed separately. Review the portion sizes and estimates before saving.</div>';
      log.disabled=false;add.disabled=false;
+     table.oninput=e=>{const key=e.target.dataset.macro;if(!key)return;const i=Number(e.target.closest('[data-item]').dataset.item);const value=Number(e.target.value);current[i][key]=e.target.value!==''&&Number.isFinite(value)&&value>=0?value:NaN;updateTotal()};
+     table.onclick=e=>{if(e.target.dataset.remove===undefined)return;const i=Number(e.target.dataset.remove);current[i].excluded=!current[i].excluded;e.target.closest('[data-item]').style.opacity=current[i].excluded?'.45':'1';e.target.textContent=current[i].excluded?'Restore ingredient':'Exclude ingredient';updateTotal()};updateTotal();
    }
+   function updateTotal(){const valid=current.filter(x=>!x.excluded);const good=valid.length>0&&valid.every(x=>['calories','protein','carbs','fat'].every(k=>Number.isFinite(x[k])&&x[k]>=0));log.disabled=!good||logged||results.dataset.running==="1";add.disabled=!good||addedToLibrary||results.dataset.running==="1";const totals=valid.reduce((a,x)=>a+x.calories,0);let t=document.getElementById('scanMealTotal');if(!t){t=document.createElement('div');t.id='scanMealTotal';t.className='notice';table.after(t)}t.textContent=good?'Selected ingredients: '+valid.length+' · '+Math.round(totals)+' kcal (estimate)':'Check the selected ingredients and their values.';}
    const observer=new MutationObserver(()=>{if(!results.classList.contains('hidden'))refresh()});
-   observer.observe(raw,{childList:true,subtree:true,characterData:true});
+   observer.observe(raw,{childList:true,subtree:true,characterData:true});raw.addEventListener('scan-finished',updateTotal);
    log.onclick=()=>{
      if(!current.length||(typeof state==='undefined'||!state)){say('No valid ingredient breakdown is available.',true);return}
-     const date=state.selectedDate||new Date().toISOString().slice(0,10);state.logs=state.logs||[];
-     current.forEach(x=>{const known=(state.foods||[]).find(f=>String(f.name||'').trim().toLowerCase()===x.name.toLowerCase());state.logs.push({id:id('l_scan'),date,foodId:known?known.id:id('f_scan'),foodName:x.name,serving:x.serving,qty:1,calories:x.calories,protein:x.protein,carbs:x.carbs,fat:x.fat,notes:'Local AI scan estimate — ingredient logged separately'})});
-     save();renderAll();say('Logged '+current.length+' separate ingredients to '+date+'.');log.disabled=true;
+     if(logged||log.disabled)return;const date=state.selectedDate||melToday();state.logs=state.logs||[];
+     current.filter(x=>!x.excluded).forEach(x=>{const known=(state.foods||[]).find(f=>String(f.name||'').trim().toLowerCase()===x.name.toLowerCase());state.logs.push({id:id('l_scan'),date,foodId:known?known.id:id('f_scan'),foodName:x.name,serving:x.serving,qty:1,calories:x.calories,protein:x.protein,carbs:x.carbs,fat:x.fat,notes:'Hosted AI scan estimate — ingredient logged separately'})});
+     save();renderAll();say('Logged '+current.filter(x=>!x.excluded).length+' separate ingredients to '+date+'.');logged=true;log.disabled=true;
    };
    add.onclick=()=>{
      if(!current.length||(typeof state==='undefined'||!state)){say('No valid ingredient breakdown is available.',true);return}
-     state.foods=state.foods||[];let added=0,skipped=0;
-     current.forEach(x=>{if(state.foods.some(f=>String(f.name||'').trim().toLowerCase()===x.name.toLowerCase())){skipped++;return}state.foods.unshift({id:id('f_scan'),name:x.name,serving:x.serving,calories:x.calories,protein:x.protein,carbs:x.carbs,fat:x.fat,category:'Custom',source:'Lyse local AI scan estimate'});added++});
-     save();renderAll();say('Added '+added+' ingredient'+(added===1?'':'s')+' to Custom'+(skipped?'; skipped '+skipped+' existing item'+(skipped===1?'':'s')+'.':'')+' No diary entries were created.');add.disabled=true;
+     if(addedToLibrary||add.disabled)return;state.foods=state.foods||[];let added=0,skipped=0;
+     current.filter(x=>!x.excluded).forEach(x=>{if(state.foods.some(f=>String(f.name||'').trim().toLowerCase()===x.name.toLowerCase())){skipped++;return}state.foods.unshift({id:id('f_scan'),name:x.name,serving:x.serving,calories:x.calories,protein:x.protein,carbs:x.carbs,fat:x.fat,category:'Custom',source:'Lyse hosted AI scan estimate'});added++});
+     save();renderAll();say('Added '+added+' ingredient'+(added===1?'':'s')+' to Custom'+(skipped?'; skipped '+skipped+' existing item'+(skipped===1?'':'s')+'.':'')+' No diary entries were created.');addedToLibrary=true;add.disabled=true;
    };
    document.getElementById('scanDismiss').onclick=()=>{
-     current=[];raw.textContent='';table.innerHTML='';message.classList.add('hidden');log.disabled=true;add.disabled=true;
+     current=[];raw.textContent='';table.innerHTML='';document.getElementById('scanMealTotal')?.remove();message.classList.add('hidden');log.disabled=true;add.disabled=true;
      const clear=document.getElementById('scanClear');if(clear)clear.click();results.classList.add('hidden');
    };
    document.getElementById('scanCopy').addEventListener('click',()=>{});
