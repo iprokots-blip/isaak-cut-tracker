@@ -36,7 +36,7 @@
     page.innerHTML=`
       <div class="card">
         <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Hosted AI food estimates · works on iPhone, Android and desktop</div></div><span class="pill">Free AI</span></div>
-        <div class="notice" style="margin-top:12px">No model download or special graphics support needed. Photos and notes are sent securely to OpenRouter and its NVIDIA AI provider for analysis. Lyse does not add photos to your food diary.</div>
+        <div class="notice" style="margin-top:12px">No model download or special graphics support needed. Photos and notes are sent securely to OpenRouter and the available free AI provider for analysis. Lyse does not add photos to your food diary.</div>
         <div id="scanQuota" class="notice scan-quota"><span>Checking today's free AI allowance…</span></div>
       </div>
       <div class="scan-shell">
@@ -51,7 +51,7 @@
           <h3>2. Description</h3>
           <label for="scanPrompt">Meal notes (optional)</label>
           <textarea id="scanPrompt" class="input scan-textarea" placeholder="E.g. homemade air-fried potatoes, one whole egg, mixed vegetables and lamb. The two large pieces are mostly bone."></textarea>
-          <button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse meal</button>
+          <button id="scanCancel" class="btn alt hidden" type="button" style="margin-top:8px;width:100%">Cancel analysis</button><button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse meal</button>
           <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Ready when you are.</div>
           <div id="scanProgress" class="scan-progress hidden"><i></i></div>
         </div>
@@ -62,7 +62,7 @@
 
     let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null,quotaRemaining=null,previewUrls=[];
     const el=id=>document.getElementById(id);
-    function status(t,loading=false){el('scanStatus').innerHTML=(loading?'<span class="scan-spinner"></span>':'')+t}
+    function status(t,loading=false){const box=el('scanStatus');box.replaceChildren();if(loading){const spin=document.createElement('span');spin.className='scan-spinner';box.append(spin)}box.append(document.createTextNode(String(t)))}
     function token(){try{return typeof session!=="undefined" ? session?.access_token : null}catch{return null}}
     function updateQuota(q){
       if(!q||!Number.isFinite(Number(q.remaining))||!Number.isFinite(Number(q.limit)))return;
@@ -84,16 +84,18 @@
       el('scanAnalyse').disabled=busy||remaining<=0;
       if(remaining<=0&&!busy)status('Daily free AI allowance used. It resets at midnight UTC.');
     }
-    async function api(body,signal){
+    async function api(body,signal,retried=false){
+      if(typeof sessionExpiresSoon==="function"&&sessionExpiresSoon(120))await refreshSession();
       const access=token();
       if(!access)throw new Error('Please sign in to Lyse before using Scan.');
-      let response;
+      let response;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),body.action==="analyse"?70000:15000);const abort=()=>controller.abort();signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)controller.abort();
       try{
-        response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+access},body:JSON.stringify(body),signal});
+        response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+access},body:JSON.stringify(body),signal:controller.signal});
       }catch(e){
-        if(e?.name==='AbortError')throw e;
+        if(e?.name==='AbortError'){if(signal?.aborted)throw e;throw new Error('The free AI service took too long. Try again.');}
         throw new Error('Could not reach Lyse Scan. Check your internet connection and try again.');
-      }
+      }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort)}
+      if(response.status===401&&!retried&&await refreshSession())return api(body,signal,true);
       const data=await response.json().catch(()=>({}));
       if(data?.quota)updateQuota(data.quota);
       if(!response.ok)throw new Error(data?.error||('Scan request failed ('+response.status+').'));
@@ -128,11 +130,12 @@
     function cancelRun(){
       runNumber++;
       if(activeController){activeController.abort();activeController=null}
-      busy=false;
+      busy=false;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
       el('scanAnalyse').disabled=quotaRemaining===0;
-      el('scanAnalyse').textContent='Analyse meal';
+      el('scanAnalyse').textContent='Analyse meal';el('scanCancel').classList.add('hidden');
       el('scanProgress').classList.add('hidden');
     }
+    el('scanCancel').onclick=()=>{cancelRun();status('Analysis cancelled. Existing partial results can be reviewed.');};
     el('scanClear').onclick=()=>{
       cancelRun();files=[];previews();el('scanResults').classList.add('hidden');el('scanResultText').textContent='';
       if(quotaTimer)clearInterval(quotaTimer);
@@ -164,29 +167,29 @@
 
     el('scanAnalyse').onclick=async()=>{
       if(busy)return;
-      if(!files.length){status('Add at least one image first.');return}
+      if(!files.length&&!el('scanPrompt').value.trim()){status('Add a photo or write a meal description first.');return}
       if(!token()){status('Please sign in to Lyse before scanning.');return}
-      busy=true;const thisRun=++runNumber;const chosen=files.slice();let ingredients=[];
-      el('scanResults').classList.remove('hidden');el('scanResultText').textContent='';
+      busy=true;const thisRun=++runNumber;const chosen=files.slice();let ingredients=[];const notes=el('scanPrompt').value;const batches=chosen.length?Array.from({length:Math.ceil(chosen.length/BATCH_SIZE)},(_,i)=>chosen.slice(i*BATCH_SIZE,(i+1)*BATCH_SIZE)):[[]];
+      el('scanResults').classList.remove('hidden');el('scanResults').dataset.running='1';el('scanResultText').textContent='';
       el('scanAnalyse').disabled=true;el('scanAnalyse').textContent='Analysing…';
       el('scanProgress').classList.remove('hidden');el('scanProgress').querySelector('i').style.width='0%';
-      const totalBatches=Math.ceil(chosen.length/BATCH_SIZE);
+      const totalBatches=batches.length;el('scanCancel').classList.remove('hidden');
       try{
-        for(let offset=0;offset<chosen.length;offset+=BATCH_SIZE){
+        for(let index=0;index<batches.length;index++){const offset=index*BATCH_SIZE;
           if(thisRun!==runNumber)return;
-          const batch=chosen.slice(offset,offset+BATCH_SIZE),batchNo=Math.floor(offset/BATCH_SIZE)+1;
+          const batch=batches[index],batchNo=index+1;
           status('Preparing images '+(offset+1)+'–'+(offset+batch.length)+' of '+chosen.length+'…',true);
           const imageData=await Promise.all(batch.map(prepareImage));
           if(thisRun!==runNumber)return;
           activeController=new AbortController();
           status('AI analysing batch '+batchNo+' of '+totalBatches+'…',true);
-          const data=await api({action:'analyse',images:imageData,notes:el('scanPrompt').value},activeController.signal);
+          const data=await api({action:'analyse',images:imageData,notes},activeController.signal);
           activeController=null;
           if(thisRun!==runNumber)return;
           ingredients=ingredients.concat(Array.isArray(data.ingredients)?data.ingredients:[]);
           el('scanResultText').textContent=JSON.stringify({ingredients});
           const completed=Math.min(offset+batch.length,chosen.length);
-          el('scanProgress').querySelector('i').style.width=(completed/chosen.length*100)+'%';
+          el('scanProgress').querySelector('i').style.width=(batchNo/totalBatches*100)+'%';
           status('Analysed '+completed+' of '+chosen.length+' images · '+batchNo+' of '+totalBatches+' requests used.');
           if(data.quota&&Number(data.quota.remaining)<=0&&completed<chosen.length){
             status('Daily allowance reached. Partial results are ready to review.');
@@ -195,7 +198,7 @@
         }
         if(thisRun===runNumber){
           el('scanProgress').classList.add('hidden');
-          if(ingredients.length)status('Finished. Check the ingredient portions and estimates before saving.');
+          if(ingredients.length)status('Finished. Check the ingredient portions and estimates before saving. Multiple batches may contain duplicate views.');
           else status('The AI could not identify separate food components. Try another photo or add more meal notes.');
         }
       }catch(e){
@@ -206,8 +209,8 @@
         }
       }finally{
         if(thisRun===runNumber){
-          busy=false;activeController=null;
-          el('scanAnalyse').disabled=quotaRemaining===0;el('scanAnalyse').textContent='Analyse meal';
+          busy=false;activeController=null;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
+          el('scanAnalyse').disabled=quotaRemaining===0;el('scanAnalyse').textContent='Analyse meal';el('scanCancel').classList.add('hidden');
         }
       }
     };
