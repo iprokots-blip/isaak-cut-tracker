@@ -1,19 +1,19 @@
 /* Lyse daily activity log + rolling weekly calorie plan. */
 (function(){
 'use strict';
-const $=id=>document.getElementById(id),K=69.3;
+const $=id=>document.getElementById(id);
 const fmt=v=>Math.round(Number(v)||0).toLocaleString('en-AU');
 const n=(v,d=0)=>Math.round((Number(v)||0)*10**d)/10**d;
 const S=()=>state.settings||(state.settings={});
 const day=()=>state.selectedDate||(typeof melToday==='function'?melToday():new Date().toISOString().slice(0,10));
 const wt=d=>typeof weight==='function'?Number(weight(d))||Number(S().startWeight)||65:Number(S().startWeight)||65;
-const shiftDay=(d,delta)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+delta);return x.toISOString().slice(0,10)};
+const shiftDay=(d,delta)=>addMel(d,delta);
 function calc(){
- const s=S();if(!s._fatModelUtilSet){s.weekly_util=1;s._fatModelUtilSet=true;}
+ const s=S();
  const d=day(),w=wt(d);
  const bfRows=Object.entries(state.bodyFatEstimates||{}).filter(([date,v])=>date<=d&&Number(v)>0).sort((a,b)=>a[0].localeCompare(b[0]));
  const bf=Math.max(.03,Math.min(.65,bfRows.length?Number(bfRows[bfRows.length-1][1])/100:Number(s.fatModelBodyFat??s.bodyFat)||.19));
- const bmr=10*w+6.25*(Number(s.heightCm)||169)-5*(Number(s.age)||21)+5;
+ const bmr=10*w+6.25*(Number(s.heightCm)||169)-5*(Number(s.age)||21)+(s.sex==='Female'?-161:5);
  if(!s._sedentaryBaselineV2){if(!Number(s.weekly_base)||Number(s.weekly_base)===2000)s.weekly_base=1910;s._sedentaryBaselineV2=true;if(typeof save==="function")save();}
  const base=Number(s.weekly_base)||1910,baseSteps=Number(s.weekly_baselineSteps)||5000;
  const low=Math.max(0,Number(s.weekly_steps_low??6000)),high=Math.max(low,Number(s.weekly_steps_high??10000)),usualSteps=(low+high)/2;
@@ -35,24 +35,16 @@ function calc(){
  const activityValues=days.map(dayActivity),activityAverage=activityValues.reduce((a,b)=>a+b,0)/7;const absSessions=days.filter(date=>!!state.activities?.[date]?.abs).length;
  const tdee=base+activityAverage;
  const todayActivity=dayActivity(d),todayEstimate=base+todayActivity;
- const theoretical=w*bf*K,util=Math.max(0,Math.min(1,Number(s.weekly_util??1)));
- // Apply the selected utilisation directly to estimated fat-energy availability.
- // The separate weekly bodyweight-rate cap has been removed because it was an
- // unrelated guardrail. This remains a theoretical ceiling, NOT a muscle-safety guarantee.
- const def=Math.max(0,Math.min(theoretical*util,tdee));
- const cal=Math.round(tdee-def);
- // Protein and fat are anchored to body weight; carbohydrate fills the
- // remaining calorie budget, so calorie-target changes flow through to carbs.
- const protein=Math.round(w*2),fat=Math.round(w*.8),carbs=Math.max(0,(cal-protein*4-fat*9)/4);
- const limiting=theoretical*util<=tdee?'body-fat-based fat-energy estimate':'total daily expenditure';
- return{w,bmr,tdee,todayEstimate,cal,def,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,theoretical,util,limiting,absSessions};
+ const cal=Math.round(tdee);
+ const protein=Math.round(w*1.6),fat=Math.round(cal*.30/9),carbs=Math.max(0,(cal-protein*4-fat*9)/4);
+ return{w,bmr,tdee,todayEstimate,cal,def:0,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,absSessions};
 }
 function ensure(){
  const host=$('checkin');if(!host)return false;
  let el=$('fatLossModel');
  if(!el)host.insertAdjacentHTML('afterbegin',`
  <div id="fatLossModel" class="card">
-  <div class="section-title"><div><div class="tinycaps">Your daily targets</div><h3 style="margin:3px 0">Daily fuel</h3><div class="muted">Targets use your recent 7-day activity average, not tomorrow’s predicted steps.</div></div><span class="pill live">Active</span></div>
+  <div class="section-title"><div><div class="tinycaps">Activity & energy</div><h3 style="margin:3px 0">Daily reference</h3><div class="muted">Rolling 7-day activity estimate, with selected-day activity shown separately.</div></div><span class="pill live">Active</span></div>
   <div id="flmSummary"></div>
   <div class="flm-divider"></div>
   <div class="section-title"><b>Your usual routine</b><span class="small">Planning estimate only</span></div>
@@ -62,10 +54,9 @@ function ensure(){
    <div><label>Gym sessions per week</label><input id="flmSessions" class="input" type="number" min="0" max="7" step="1"></div>
    <div><label>Sedentary maintenance (before extra activity)</label><input id="flmBase" class="input" type="number" min="1000" max="4000" step="25"></div>
    <div><label>Steps already included in maintenance</label><div class="flm-small">Only steps above or below this baseline are adjusted.</div><input id="flmBaseSteps" class="input" type="number" min="0" max="30000" step="500"></div>
-   <div style="grid-column:1/-1"><div class="row between"><label for="flmUtil" style="margin:0">Estimated fat-energy ceiling utilisation</label><b id="flmUtilLabel">100%</b></div><input id="flmUtil" type="range" min="50" max="100" step="5" value="100" style="width:100%;margin-top:8px"><div class="flm-small">100% applies the full estimated fat-energy ceiling. This is a theoretical upper bound, not a muscle-safe calorie target.</div></div>
   </div>
-  <div class="row between" style="margin-top:12px;flex-wrap:wrap"><label class="flm-toggle"><input id="flmEnabled" type="checkbox"> Use this calorie target in Lyse</label><button id="flmSave" class="btn" type="button">Save routine</button></div>
-  <div class="notice" style="margin-top:12px">Sedentary maintenance starts at about 1,910 kcal/day for your current stats (BMR × 1.2). Steps above 5,000 and logged gym sessions are added separately. Your range sets an 8,000-step planning midpoint (currently 6,000–10,000) and 4 gym sessions per week. Log what actually happened when you can. A selected gym session defaults to 60 minutes if duration is left blank. The target uses a rolling 7-day activity average. The deficit is calculated from your saved body-fat estimate × body weight × the fat-energy coefficient, multiplied by your utilisation setting, and capped at estimated total daily expenditure. The old separate weekly loss-rate guardrail has been removed. Important: this estimates energy potentially supplied by fat stores; it cannot calculate or guarantee the point at which your body also uses lean tissue. A 100% setting is a theoretical ceiling, not a muscle-retention recommendation. Protein and fat targets are based on body weight; carbohydrate adjusts to the resulting calorie target. These are planning estimates, not a guarantee of maximum fat loss or muscle retention; monitor weight trend, training performance and recovery. BMR is shown as a reference, not treated as a universal minimum intake.</div>
+  <div class="row between" style="margin-top:12px;flex-wrap:wrap"><button id="flmSave" class="btn" type="button">Save routine</button></div>
+  <div class="notice" style="margin-top:12px">The daily reference estimates maintenance using recent activity. Actual energy needs vary. Body-fat estimates are recorded separately and do not automatically reduce your food target.</div>
  </div>`);
  if(!$('flmStyles')){const st=document.createElement('style');st.id='flmStyles';st.textContent=`
  #fatLossModel .flm-divider{height:1px;background:var(--border,#e9edf2);margin:15px 0}
@@ -88,10 +79,10 @@ function render(){
  const s=S(),m=calc(),d=day(),x=typeof totals==='function'?totals(d):{k:0,p:0,c:0,f:0};
  $('flmStepsLow').value=s.weekly_steps_low??6000;$('flmStepsHigh').value=s.weekly_steps_high??10000;
  $('flmBase').value=s.weekly_base??1910;$('flmBaseSteps').value=s.weekly_baselineSteps??5000;$('flmSessions').value=s.weekly_sessions??4;
- $('flmEnabled').checked=s.fatModelEnabled!==false;$('flmUtil').value=Math.round((s.weekly_util??1)*100);$('flmUtilLabel').textContent=$('flmUtil').value+'%';
+
  const remaining=(target,used)=>Math.max(0,target-used);
  $('flmSummary').innerHTML=`
- <div class="flm-primary"><span class="flm-small">Calorie target for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day average maintenance: ${fmt(m.tdee)} kcal · estimated activity-adjusted maintenance today: ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal eaten · ${fmt(remaining(m.cal,x.k))} kcal remaining</div><div class="flm-small" style="margin-top:5px">Estimated fat-energy ceiling: ${fmt(m.theoretical)} kcal/day × ${Math.round(m.util*100)}% utilisation. This is a theoretical upper bound, not a promise that all of the deficit comes from fat.</div><div class="flm-small" style="margin-top:5px">Calculated deficit: ${fmt(m.def)} kcal/day · limiting factor: ${m.limiting}. This ceiling does not predict muscle loss; aggressive deficits can draw on lean tissue even when the fat-energy estimate is high. BMR (${fmt(m.bmr)} kcal) is shown as a reference, not treated as a universal calorie floor.</div><div class="flm-small" style="margin-top:5px">Body-fat estimate used: ${(m.bf*100).toFixed(1)}% · usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week · abs logged: ${m.absSessions}/3 this week.</div></div>
+ <div class="flm-primary"><span class="flm-small">Estimated maintenance for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day average · selected-day activity estimate ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal logged</div><div class="flm-small" style="margin-top:5px">Usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week · abs logged: ${m.absSessions} in the last 7 days.</div></div>
  <div class="flm-macros">
   <div class="flm-macro"><span>Protein left</span><b>${n(remaining(m.protein,x.p))} g</b><span>Target ${m.protein} g</span></div>
   <div class="flm-macro"><span>Carbs left</span><b>${n(remaining(m.carbs,x.c))} g</b><span>Target ${n(m.carbs)} g</span></div>
@@ -103,21 +94,21 @@ function render(){
   const dates=Array.from({length:7},(_,i)=>shiftDay(d,i-6));
   hist.innerHTML='<b>Recent activity & body-fat estimates</b>'+dates.map(date=>{const a=state.activities?.[date]||{},parts=[];if(a.workout&&a.workout!=='Rest')parts.push(a.workout);if(a.abs)parts.push('Abs');if(a.steps!==null&&a.steps!==undefined&&a.steps!=='')parts.push(fmt(a.steps)+' steps');if(a.workoutIntensity||a.intensity)parts.push(a.workoutIntensity||a.intensity);if(state.bodyFatEstimates?.[date])parts.push('BF '+Number(state.bodyFatEstimates[date]).toFixed(1)+'%');return '<div class="flm-history-row"><span>'+new Date(date+'T12:00:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+'</span><b>'+(parts.join(' · ')||'No activity saved')+'</b></div>'}).join('');
  }
- $('flmUtil').oninput=()=>{$('flmUtilLabel').textContent=$('flmUtil').value+'%'};
  $('flmSave').onclick=()=>{
   const low=+$('flmStepsLow').value,high=+$('flmStepsHigh').value,base=+$('flmBase').value,bs=+$('flmBaseSteps').value,sessions=+$('flmSessions').value;
   if(!(low>=0&&low<=30000)||!(high>=low&&high<=30000)||!(base>=1000&&base<=4000)||!(bs>=0&&bs<=30000)||!(sessions>=0&&sessions<=7)){alert('Check the routine values and try again.');return}
-  s.weekly_steps_low=low;s.weekly_steps_high=high;s.weekly_steps=(low+high)/2;s.weekly_base=base;s.weekly_baselineSteps=bs;s.weekly_sessions=sessions;s.weekly_util=+$('flmUtil').value/100;s.fatModelEnabled=$('flmEnabled').checked;save();renderAll();
+  s.weekly_steps_low=low;s.weekly_steps_high=high;s.weekly_steps=(low+high)/2;s.weekly_base=base;s.weekly_baselineSteps=bs;s.weekly_sessions=sessions;save();renderAll();
  };
 }
 function install(){
  if(typeof target!=='function'||typeof renderTargets!=='function')return false;
  if(window.__lyseDailyPlanInstalled)return true;window.__lyseDailyPlanInstalled=true;
  const oldTarget=target;
- target=function(){const t=oldTarget(),m=calc();if(S().fatModelEnabled===false)return t;const def=Math.max(0,m.tdee-m.cal),dl=def/7700;return{...t,maint:m.tdee,cal:m.cal,def,dailyLoss:dl,weeklyDef:def*7,weeklyLoss:dl*7,pro:m.protein,fat:m.fat,carb:m.carbs,raw:m.cal,st:'7-DAY ACTIVITY AVERAGE ACTIVE',weeklyModel:m}};
+ target=function(){const t=oldTarget(),m=calc();const def=Math.max(0,m.tdee-m.cal),dl=def/7700;return{...t,maint:m.tdee,cal:m.cal,def,dailyLoss:dl,weeklyDef:def*7,weeklyLoss:dl*7,pro:m.protein,fat:m.fat,carb:m.carbs,raw:m.cal,st:'ESTIMATED MAINTENANCE REFERENCE',monthlyDef:0,monthlyLoss:0,projectedDays:0,projectedGoal:null,weeklyModel:m}};
  renderTargets=function(){render()};
  const oldToday=renderToday;renderToday=function(){oldToday.apply(this,arguments);render()};
  if(state)render();return true;
 }
 if(!install()){let tries=0;const timer=setInterval(()=>{if(install()||++tries>180)clearInterval(timer)},100)}
 })();
+
