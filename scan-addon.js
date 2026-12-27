@@ -1,4 +1,4 @@
-/* Lyse Scan — hosted vision AI. The browser only prepares images; inference runs remotely. */
+/* Lyse Scan — on-device suggestions and optional hosted analysis. */
 (() => {
   const API_URL = "https://jlmqnvyznyaoapjkyjmj.supabase.co/functions/v1/lyse-scan";
   const SUPABASE_KEY = "sb_publishable_gKNmo1rAdNZfg_BWGCehxQ_qfaoD3nj";
@@ -51,7 +51,7 @@
           <h3>2. Description</h3>
           <label for="scanPrompt">Meal notes (optional)</label>
           <textarea id="scanPrompt" class="input scan-textarea" placeholder="E.g. homemade air-fried potatoes, one whole egg, mixed vegetables and lamb. The two large pieces are mostly bone."></textarea>
-          <button id="scanCancel" class="btn alt hidden" type="button" style="margin-top:8px;width:100%">Cancel analysis</button><button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse meal</button>
+          <button id="scanCancel" class="btn alt hidden" type="button" style="margin-top:8px;width:100%">Cancel analysis</button><button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse with cloud AI</button>
           <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Ready when you are.</div>
           <div id="scanProgress" class="scan-progress hidden"><i></i></div>
         </div>
@@ -62,6 +62,77 @@
 
     let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null,quotaRemaining=null,previewUrls=[];
     const el=id=>document.getElementById(id);
+
+    el('scanPrompt').insertAdjacentHTML('afterend','<div style="display:grid;gap:9px;margin:10px 0"><button type="button" class="btn" id="phoneScan">Identify first photo on device</button><div class="muted" id="phoneMsg" role="status">Best for single foods. First use downloads a model. Check portions below.</div><input class="input" type="search" placeholder="Search foods or type a name" aria-label="Search foods" id="phoneQuery"><select class="input" id="phoneFood" aria-label="Choose a food"></select><label>Servings <input class="input" id="phoneQty" type="number" min="0.01" step="any" value="1"></label><button class="btn alt" type="button" id="phoneAdd">Add to review</button></div>');
+    const basics=[
+      ['Banana',105,1.3,27,.4],['Apple',95,.5,25,.3],['Orange',62,1.2,15,.2],['Strawberries',32,.7,7.7,.3,'100 g'],['Pineapple',50,.5,13,.1,'100 g'],['Pizza',266,11,33,10,'100 g'],['Cheeseburger',300,15,33,12],['Hot dog',290,10,23,18],['Broccoli',35,2.4,7,.4,'100 g'],['Rice cooked',130,2.7,28,.3,'100 g'],['Chicken breast cooked',165,31,0,3.6,'100 g'],['Egg',72,6.3,.4,4.8],['Pasta cooked',158,5.8,31,.9,'100 g'],['Potato boiled',87,1.9,20,.1,'100 g'],['Bread',80,3,15,1,'1 slice'],['Salmon cooked',206,22,0,12,'100 g'],['Spaghetti cooked',158,5.8,31,.9,'100 g'],['Ice cream',207,3.5,24,11,'100 g'],['Bagel',270,10,53,1.5],['Cucumber',15,.7,3.6,.1,'100 g'],['Mushrooms',22,3.1,3.3,.3,'100 g']
+    ].map(([name,calories,protein,carbs,fat,serving='1 medium'])=>({name,calories,protein,carbs,fat,serving,notes:'Generic estimate. Check serving size.'}));
+    const query=el('phoneQuery'),pick=el('phoneFood'),msg=el('phoneMsg');
+    let options=[],modelPromise;
+    function lookup(){
+      const q=query.value.trim().toLowerCase();
+      const saved=typeof state!=='undefined'&&Array.isArray(state?.foods)?state.foods:[];
+      options=basics.concat(saved).filter(f=>f?.name&&String(f.name).toLowerCase().includes(q));
+      pick.replaceChildren(...options.map((f,i)=>new Option(f.name+' · '+f.serving+' · '+f.calories+' kcal',i)));
+      if(!options.length)pick.add(new Option('No match — try a shorter name',''));
+      el('phoneAdd').disabled=!options.length;
+    }
+    query.oninput=lookup;
+    el('phoneAdd').onclick=()=>{
+      if(busy)return status('Cancel cloud analysis first.');
+      const f=options[pick.value],qty=Number(el('phoneQty').value);
+      if(!f||!(qty>0&&qty<=100))return status('Choose a food and enter 0.01–100 servings.');
+      const item={name:f.name,serving:qty+' × '+f.serving,notes:f.notes||'From your food library'};
+      for(const k of ['calories','protein','carbs','fat']){
+        item[k]=Math.round(Number(f[k])*qty*10)/10;
+        if(!Number.isFinite(item[k])||item[k]<0)return status('Missing macros. Choose another entry.');
+      }
+      const raw=el('scanResultText');
+      let previous=[];
+      try{previous=JSON.parse(raw.textContent).ingredients||[]}catch{}
+      const rows=Array.from(document.querySelectorAll('#scanMacroTable article[data-item]'));
+      if(rows.length&&previous.length){
+        if(el('scanLogMeal')?.disabled)return status('Clear the previous review first or correct any invalid values.');
+        previous=rows.filter(r=>r.querySelector('[data-remove]')?.textContent!=='Restore ingredient').map(r=>{
+          const v={...previous[Number(r.dataset.item)]};
+          r.querySelectorAll('input[data-macro]').forEach(i=>v[i.dataset.macro]=Number(i.value));
+          return v;
+        });
+      }
+      raw.textContent=JSON.stringify({ingredients:[...previous,item]});
+      el('scanResults').classList.remove('hidden');
+      raw.dispatchEvent(new Event('scan-finished'));
+      status('Added for review below. Add all foods before editing macros or logging.');
+      el('phoneQty').value='1';
+    };
+    function script(src){return new Promise((ok,fail)=>{
+      const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/'+src;s.onload=ok;s.onerror=fail;document.head.append(s);
+    })}
+    async function loadPhone(){
+      if(!window.tf)await script('@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+      if(!window.mobilenet)await script('@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js');
+      return window.mobilenet.load({version:2,alpha:1});
+    }
+
+    el('phoneScan').onclick=async()=>{
+      const photo=files[0];
+      if(!photo){msg.textContent='Choose a photo above first.';return}
+      el('phoneScan').disabled=true;
+      msg.textContent='Loading the model on this device… You can still search below.';
+      let timer;
+      try{
+        const image=new Image();image.src=await prepareImage(photo);await image.decode();
+        modelPromise ||= loadPhone();
+        const labels=await Promise.race([modelPromise.then(m=>m.classify(image,5)),new Promise((_,reject)=>{timer=setTimeout(reject,25000)})]);
+        if(files[0]!==photo){msg.textContent='Photo changed. Try again.';return}
+        const hit=labels.filter(x=>x.probability>=.075).map(x=>basics.find(f=>x.className.toLowerCase().split(', ').includes(f.name.toLowerCase().split(' ')[0].replace(/^mushrooms$/,'mushroom').replace(/^strawberries$/,'strawberry')))).find(Boolean);
+        if(!hit){msg.textContent='No confident food match. Search below or try cloud analysis.';return}
+        query.value=hit.name;lookup();
+        msg.textContent='Possible match · '+hit.name+'. Confirm the food and servings below. Portion size is not measured.';
+      }catch{modelPromise=null;msg.textContent='Could not run the photo model. Search your foods below.'}
+      finally{clearTimeout(timer);el('phoneScan').disabled=false}
+    };
+    lookup();
     function status(t,loading=false){const box=el('scanStatus');box.replaceChildren();if(loading){const spin=document.createElement('span');spin.className='scan-spinner';box.append(spin)}box.append(document.createTextNode(String(t)))}
     function token(){try{return typeof session!=="undefined" ? session?.access_token : null}catch{return null}}
     function updateQuota(q){
@@ -88,7 +159,7 @@
       if(typeof sessionExpiresSoon==="function"&&sessionExpiresSoon(120))await refreshSession();
       const access=token();
       if(!access)throw new Error('Please sign in to Lyse before using Scan.');
-      let response;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),body.action==="analyse"?70000:15000);const abort=()=>controller.abort();signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)controller.abort();
+      let response;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),body.action==="analyse"?28000:15000);const abort=()=>controller.abort();signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)controller.abort();
       try{
         response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+access},body:JSON.stringify(body),signal:controller.signal});
       }catch(e){
@@ -132,7 +203,7 @@
       if(activeController){activeController.abort();activeController=null}
       busy=false;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
       el('scanAnalyse').disabled=quotaRemaining===0;
-      el('scanAnalyse').textContent='Analyse meal';el('scanCancel').classList.add('hidden');
+      el('scanAnalyse').textContent='Analyse with cloud AI';el('scanCancel').classList.add('hidden');
       el('scanProgress').classList.add('hidden');
     }
     el('scanCancel').onclick=()=>{cancelRun();status('Analysis cancelled. Existing partial results can be reviewed.');};
@@ -205,12 +276,12 @@
         if(thisRun===runNumber&&e?.name!=='AbortError'){
           el('scanProgress').classList.add('hidden');
           status((ingredients.length?'Partial results saved below. ':'')+(e?.message||'Scan failed. Please try again.'));
-          if(!ingredients.length)el('scanResults').classList.remove('hidden');
+          if(!ingredients.length){el('scanResults').classList.add('hidden');status('Cloud scan failed. Use the on-device button or search above. '+(e?.message||''))}
         }
       }finally{
         if(thisRun===runNumber){
           busy=false;activeController=null;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
-          el('scanAnalyse').disabled=quotaRemaining===0;el('scanAnalyse').textContent='Analyse meal';el('scanCancel').classList.add('hidden');
+          el('scanAnalyse').disabled=quotaRemaining===0;el('scanAnalyse').textContent='Analyse with cloud AI';el('scanCancel').classList.add('hidden');
         }
       }
     };
@@ -218,7 +289,7 @@
     tab.onclick=()=>{
       tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===tab));
       document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
-      page.classList.add('on');refreshQuota();
+      page.classList.add('on');lookup();refreshQuota();
     };
     tabs.querySelectorAll('button:not([data-p="scan"])').forEach(b=>{
       const old=b.onclick;
