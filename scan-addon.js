@@ -1,4 +1,4 @@
-/* Lyse Scan — on-device suggestions and optional hosted analysis. */
+/* Lyse Scan — hosted meal analysis and manual review. */
 (() => {
   const API_URL = "https://jlmqnvyznyaoapjkyjmj.supabase.co/functions/v1/lyse-scan";
   const SUPABASE_KEY = "sb_publishable_gKNmo1rAdNZfg_BWGCehxQ_qfaoD3nj";
@@ -36,7 +36,7 @@
     page.innerHTML=`
       <div class="card">
         <div class="section-title"><div><h3 style="margin:0 0 4px">Lyse Scan</h3><div class="muted">Hosted AI food estimates · works on iPhone, Android and desktop</div></div><span class="pill">Free AI</span></div>
-        <div class="notice" style="margin-top:12px">No model download or special graphics support needed. Photos and notes go to Google Gemini when configured, otherwise to OpenRouter and its free providers. Free services may use submissions to improve their models. Keep faces and personal details out of photos. Lyse does not add photos to your food diary.</div>
+        <div class="notice" style="margin-top:12px">Upload photos or describe a meal. Review estimated calories, protein, carbs and fat before saving. Photos are sent to free AI providers; avoid faces and personal details.</div>
         <div id="scanQuota" class="notice scan-quota"><span>Checking today's free AI allowance…</span></div>
       </div>
       <div class="scan-shell">
@@ -51,8 +51,8 @@
           <h3>2. Description</h3>
           <label for="scanPrompt">Meal notes (optional)</label>
           <textarea id="scanPrompt" class="input scan-textarea" placeholder="E.g. homemade air-fried potatoes, one whole egg, mixed vegetables and lamb. The two large pieces are mostly bone."></textarea>
-          <button id="scanCancel" class="btn alt hidden" type="button" style="margin-top:8px;width:100%">Cancel analysis</button><button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse with cloud AI</button>
-          <div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Ready when you are.</div>
+          <button id="scanCancel" class="btn alt hidden" type="button" style="margin-top:8px;width:100%">Cancel analysis</button><button id="scanAnalyse" class="btn" type="button" style="margin-top:12px;width:100%">Analyse meal</button>
+          <button id="scanLocal" class="btn alt" type="button" style="margin-top:8px;width:100%">Quick photo estimate (on this device)</button><div class="small" style="margin-top:5px">Recognises common single foods and fills estimated macros. First use downloads a small model.</div><div id="scanStatus" class="scan-status muted" style="margin-top:12px" aria-live="polite">Ready when you are.</div>
           <div id="scanProgress" class="scan-progress hidden"><i></i></div>
         </div>
       </div>
@@ -63,12 +63,12 @@
     let files=[],busy=false,activeController=null,runNumber=0,quotaTimer=null,resetAt=null,quotaRemaining=null,previewUrls=[];
     const el=id=>document.getElementById(id);
 
-    el('scanPrompt').insertAdjacentHTML('afterend','<div style="display:grid;gap:9px;margin:10px 0"><button type="button" class="btn" id="phoneScan">Identify first photo on device</button><div class="muted" id="phoneMsg" role="status">Best for single foods. First use downloads a model. Check portions below.</div><input class="input" type="search" placeholder="Search foods or type a name" aria-label="Search foods" id="phoneQuery"><select class="input" id="phoneFood" aria-label="Choose a food"></select><label>Servings <input class="input" id="phoneQty" type="number" min="0.01" step="any" value="1"></label><button class="btn alt" type="button" id="phoneAdd">Add to review</button></div>');
+    el('scanPrompt').insertAdjacentHTML('afterend','<details style="margin:10px 0"><summary>Manual food lookup</summary><div style="display:grid;gap:9px;margin:10px 0"><input class="input" type="search" placeholder="Search foods or type a name" aria-label="Search foods" id="phoneQuery"><select class="input" id="phoneFood" aria-label="Choose a food"></select><label>Servings <input class="input" id="phoneQty" type="number" min="0.01" step="any" value="1"></label><button class="btn alt" type="button" id="phoneAdd">Add to review</button></div></details>');
     const basics=[
       ['Banana',105,1.3,27,.4],['Apple',95,.5,25,.3],['Orange',62,1.2,15,.2],['Strawberries',32,.7,7.7,.3,'100 g'],['Pineapple',50,.5,13,.1,'100 g'],['Pizza',266,11,33,10,'100 g'],['Cheeseburger',300,15,33,12],['Hot dog',290,10,23,18],['Broccoli',35,2.4,7,.4,'100 g'],['Rice cooked',130,2.7,28,.3,'100 g'],['Chicken breast cooked',165,31,0,3.6,'100 g'],['Egg',72,6.3,.4,4.8],['Pasta cooked',158,5.8,31,.9,'100 g'],['Potato boiled',87,1.9,20,.1,'100 g'],['Bread',80,3,15,1,'1 slice'],['Salmon cooked',206,22,0,12,'100 g'],['Spaghetti cooked',158,5.8,31,.9,'100 g'],['Ice cream',207,3.5,24,11,'100 g'],['Bagel',270,10,53,1.5],['Cucumber',15,.7,3.6,.1,'100 g'],['Mushrooms',22,3.1,3.3,.3,'100 g']
     ].map(([name,calories,protein,carbs,fat,serving='1 medium'])=>({name,calories,protein,carbs,fat,serving,notes:'Generic estimate. Check serving size.'}));
-    const query=el('phoneQuery'),pick=el('phoneFood'),msg=el('phoneMsg');
-    let options=[],modelPromise;
+    const query=el('phoneQuery'),pick=el('phoneFood');
+    let options=[];
     function lookup(){
       const q=query.value.trim().toLowerCase();
       const saved=typeof state!=='undefined'&&Array.isArray(state?.foods)?state.foods:[];
@@ -99,38 +99,47 @@
           return v;
         });
       }
-      raw.textContent=JSON.stringify({ingredients:[...previous,item]});
       el('scanResults').classList.remove('hidden');
+      raw.textContent=JSON.stringify({ingredients:[...previous,item]});
       raw.dispatchEvent(new Event('scan-finished'));
       status('Added for review below. Add all foods before editing macros or logging.');
       el('phoneQty').value='1';
     };
-    function script(src){return new Promise((ok,fail)=>{
-      const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/'+src;s.onload=ok;s.onerror=fail;document.head.append(s);
+    let localModel;
+    function loadScript(url){return new Promise((resolve,reject)=>{
+      const existing=document.querySelector('script[src="'+url+'"]');
+      if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',reject,{once:true});return}
+      const s=document.createElement('script');s.src=url;s.onload=resolve;s.onerror=()=>{s.remove();reject(new Error('Model download failed'))};document.head.appendChild(s);
     })}
-    async function loadPhone(){
-      if(!window.tf)await script('@tensorflow/tfjs@4.22.0/dist/tf.min.js');
-      if(!window.mobilenet)await script('@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js');
-      return window.mobilenet.load({version:2,alpha:1});
+    async function loadLocalModel(){
+      if(!window.tf)await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+      if(!window.mobilenet)await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js');
+      await window.tf.ready();
+      return window.mobilenet.load({version:2,alpha:0.5});
     }
-
-    el('phoneScan').onclick=async()=>{
-      const photo=files[0];
-      if(!photo){msg.textContent='Choose a photo above first.';return}
-      el('phoneScan').disabled=true;
-      msg.textContent='Loading the model on this device… You can still search below.';
-      let timer;
+    const aliases={'apple':'Apple','granny smith':'Apple','banana':'Banana','orange':'Orange','pineapple':'Pineapple','strawberry':'Strawberries','pizza':'Pizza','cheeseburger':'Cheeseburger','hotdog':'Hot dog','hot dog':'Hot dog','broccoli':'Broccoli','cucumber':'Cucumber','mushroom':'Mushrooms','bagel':'Bagel','ice cream':'Ice cream'};
+    el('scanLocal').onclick=async()=>{
+      if(busy)return;
+      if(!files.length){status('Choose a food photo first.');return}
+      const photo=files[0],run=++runNumber;busy=true;
+      el('scanLocal').disabled=true;el('scanAnalyse').disabled=true;el('scanCancel').classList.remove('hidden');
+      status('Preparing the on-device food model…',true);let timeout;
       try{
-        const image=new Image();image.src=await prepareImage(photo);await image.decode();
-        modelPromise ||= loadPhone();
-        const labels=await Promise.race([modelPromise.then(m=>m.classify(image,5)),new Promise((_,reject)=>{timer=setTimeout(reject,25000)})]);
-        if(files[0]!==photo){msg.textContent='Photo changed. Try again.';return}
-        const hit=labels.filter(x=>x.probability>=.075).map(x=>basics.find(f=>x.className.toLowerCase().split(', ').includes(f.name.toLowerCase().split(' ')[0].replace(/^mushrooms$/,'mushroom').replace(/^strawberries$/,'strawberry')))).find(Boolean);
-        if(!hit){msg.textContent='No confident food match. Search below or try cloud analysis.';return}
-        query.value=hit.name;lookup();
-        msg.textContent='Possible match · '+hit.name+'. Confirm the food and servings below. Portion size is not measured.';
-      }catch{modelPromise=null;msg.textContent='Could not run the photo model. Search your foods below.'}
-      finally{clearTimeout(timer);el('phoneScan').disabled=false}
+        const src=await prepareImage(photo),image=new Image();image.src=src;
+        await image.decode();
+        if(!localModel)localModel=loadLocalModel();
+        const labels=await Promise.race([localModel.then(m=>m.classify(image,5)),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Model took too long')),50000)})]);
+        if(run!==runNumber)return;
+        const found=labels.filter(x=>x.probability>=.12).map(x=>({name:x.className.toLowerCase().split(', ').map(k=>aliases[k]).find(Boolean),confidence:x.probability})).find(x=>x.name);
+        const food=found&&basics.find(f=>f.name===found.name);
+        if(!food){status('No supported food was confidently recognised. Try a clearer single-food photo or use Manual food lookup.');return}
+        const entry={...food,notes:'On-device image match. Assumed '+food.serving+'; edit the macros or use a different serving if needed.'};
+        el('scanResults').dataset.running='0';el('scanResults').classList.remove('hidden');
+        el('scanResultText').textContent=JSON.stringify({ingredients:[entry]});
+        el('scanResultText').dispatchEvent(new Event('scan-finished'));
+        status('Possible match: '+food.name+'. Estimated macros are shown below for '+food.serving+'. Confirm before saving.');
+      }catch(e){localModel=null;if(run===runNumber)status('The on-device model could not load. Use Manual food lookup or try cloud AI.')}
+      finally{clearTimeout(timeout);if(run===runNumber){busy=false;el('scanLocal').disabled=false;el('scanAnalyse').disabled=quotaRemaining===0;el('scanCancel').classList.add('hidden')}}
     };
     lookup();
     function status(t,loading=false){const box=el('scanStatus');box.replaceChildren();if(loading){const spin=document.createElement('span');spin.className='scan-spinner';box.append(spin)}box.append(document.createTextNode(String(t)))}
@@ -159,7 +168,7 @@
       if(typeof sessionExpiresSoon==="function"&&sessionExpiresSoon(120))await refreshSession();
       const access=token();
       if(!access)throw new Error('Please sign in to Lyse before using Scan.');
-      let response;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),body.action==="analyse"?28000:15000);const abort=()=>controller.abort();signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)controller.abort();
+      let response;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),body.action==="analyse"?115000:15000);const abort=()=>controller.abort();signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)controller.abort();
       try{
         response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+access},body:JSON.stringify(body),signal:controller.signal});
       }catch(e){
@@ -173,7 +182,7 @@
       return data;
     }
     async function refreshQuota(){
-      if(!token()){el('scanQuota').textContent='Sign in to see your daily AI allowance.';return}
+      if(!token()){el('scanQuota').textContent='Sign in to see your daily cloud AI allowance.';return}
       try{await api({action:'quota'})}
       catch(e){el('scanQuota').textContent=e.message||'Daily AI allowance could not be loaded.'}
     }
@@ -189,7 +198,7 @@
       });
       el('scanCount').textContent=files.length?files.length+' image'+(files.length===1?'':'s')+' selected':'No images selected';
     }
-    function addFiles(list){for(const f of Array.from(list||[])){if(f.type&&f.type.startsWith('image/'))files.push(f)}previews()}
+    function addFiles(list){for(const f of Array.from(list||[])){if(f.type?.startsWith('image/')||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name||''))files.push(f)}previews()}
     const input=el('scanFiles'),drop=el('scanDrop');
     drop.onclick=()=>input.click();
     drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}};
@@ -201,9 +210,9 @@
     function cancelRun(){
       runNumber++;
       if(activeController){activeController.abort();activeController=null}
-      busy=false;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
+      busy=false;el('scanLocal').disabled=false;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
       el('scanAnalyse').disabled=quotaRemaining===0;
-      el('scanAnalyse').textContent='Analyse with cloud AI';el('scanCancel').classList.add('hidden');
+      el('scanAnalyse').textContent='Analyse meal';el('scanCancel').classList.add('hidden');
       el('scanProgress').classList.add('hidden');
     }
     el('scanCancel').onclick=()=>{cancelRun();status('Analysis cancelled. Existing partial results can be reviewed.');};
@@ -218,7 +227,7 @@
       try{
         const img=new Image();
         await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('A photo could not be opened on this device. Try a JPG or PNG version.'));img.src=objectUrl});
-        const maxEdge=960,scale=Math.min(1,maxEdge/Math.max(img.naturalWidth,img.naturalHeight));
+        const maxEdge=1280,scale=Math.min(1,maxEdge/Math.max(img.naturalWidth,img.naturalHeight));
         const canvas=document.createElement('canvas');
         canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
         canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
@@ -241,8 +250,8 @@
       if(!files.length&&!el('scanPrompt').value.trim()){status('Add a photo or write a meal description first.');return}
       if(!token()){status('Please sign in to Lyse before scanning.');return}
       busy=true;const thisRun=++runNumber;const chosen=files.slice();let ingredients=[];const notes=el('scanPrompt').value;const batches=chosen.length?Array.from({length:Math.ceil(chosen.length/BATCH_SIZE)},(_,i)=>chosen.slice(i*BATCH_SIZE,(i+1)*BATCH_SIZE)):[[]];
-      el('scanResults').classList.remove('hidden');el('scanResults').dataset.running='1';el('scanResultText').textContent='';
-      el('scanAnalyse').disabled=true;el('scanAnalyse').textContent='Analysing…';
+      el('scanResults').classList.add('hidden');el('scanResults').dataset.running='1';el('scanResultText').textContent='';el('scanResultText').dispatchEvent(new Event('scan-finished'));
+      el('scanAnalyse').disabled=true;el('scanLocal').disabled=true;el('scanAnalyse').textContent='Analysing…';
       el('scanProgress').classList.remove('hidden');el('scanProgress').querySelector('i').style.width='0%';
       const totalBatches=batches.length;el('scanCancel').classList.remove('hidden');
       try{
@@ -258,7 +267,7 @@
           activeController=null;
           if(thisRun!==runNumber)return;
           ingredients=ingredients.concat(Array.isArray(data.ingredients)?data.ingredients:[]);
-          el('scanResultText').textContent=JSON.stringify({ingredients});
+          el('scanResults').classList.remove('hidden');el('scanResultText').textContent=JSON.stringify({ingredients});el('scanResultText').dispatchEvent(new Event('scan-finished'));
           const completed=Math.min(offset+batch.length,chosen.length);
           el('scanProgress').querySelector('i').style.width=(batchNo/totalBatches*100)+'%';
           status('Analysed '+completed+' of '+chosen.length+' images · '+batchNo+' of '+totalBatches+' requests used.');
@@ -269,19 +278,19 @@
         }
         if(thisRun===runNumber){
           el('scanProgress').classList.add('hidden');
-          if(ingredients.length)status('Finished. Check the ingredient portions and estimates before saving. Multiple batches may contain duplicate views.');
+          if(ingredients.length)status('Meal analysed. Review the estimated macros below before saving.'+(totalBatches>1?' Check for duplicate ingredients across batches.':''));
           else status('The AI could not identify separate food components. Try another photo or add more meal notes.');
         }
       }catch(e){
         if(thisRun===runNumber&&e?.name!=='AbortError'){
           el('scanProgress').classList.add('hidden');
           status((ingredients.length?'Partial results saved below. ':'')+(e?.message||'Scan failed. Please try again.'));
-          if(!ingredients.length){el('scanResults').classList.add('hidden');status('Cloud scan failed. Use the on-device button or search above. '+(e?.message||''))}
+          if(!ingredients.length){el('scanResults').classList.add('hidden');status('Cloud AI unavailable. Try Quick photo estimate or Manual food lookup. '+(e?.message||''))}
         }
       }finally{
         if(thisRun===runNumber){
-          busy=false;activeController=null;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
-          el('scanAnalyse').disabled=quotaRemaining===0;el('scanAnalyse').textContent='Analyse with cloud AI';el('scanCancel').classList.add('hidden');
+          busy=false;activeController=null;el('scanLocal').disabled=false;el('scanResults').dataset.running='0';el('scanResultText').dispatchEvent(new Event('scan-finished'));
+          el('scanAnalyse').disabled=quotaRemaining===0;el('scanAnalyse').textContent='Analyse meal';el('scanCancel').classList.add('hidden');
         }
       }
     };
