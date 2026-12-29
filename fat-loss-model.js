@@ -35,16 +35,19 @@ function calc(){
  const activityValues=days.map(dayActivity),activityAverage=activityValues.reduce((a,b)=>a+b,0)/7;const absSessions=days.filter(date=>!!state.activities?.[date]?.abs).length;
  const tdee=base+activityAverage;
  const todayActivity=dayActivity(d),todayEstimate=base+todayActivity;
- const cal=Math.round(tdee);
- const protein=Math.round(w*1.6),fat=Math.round(cal*.30/9),carbs=Math.max(0,(cal-protein*4-fat*9)/4);
- return{w,bmr,tdee,todayEstimate,cal,def:0,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,absSessions};
+ const reference=Math.round(tdee), saved=s.manualTargets||{};
+ const valid=(v,min)=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v))&&Number(v)>=min;
+ const custom=s.targetMode==="manual"&&valid(saved.calories,1)&&[saved.protein,saved.carbs,saved.fat].every(v=>valid(v,0));
+ const cal=custom?Number(saved.calories):reference;
+ const protein=custom?Number(saved.protein):Math.round(w*1.6),fat=custom?Number(saved.fat):Math.round(cal*.30/9),carbs=custom?Number(saved.carbs):Math.max(0,(cal-protein*4-fat*9)/4);
+ return{w,bmr,tdee,todayEstimate,reference,custom,cal,def:0,protein,fat,carbs,usualSteps,low,high,sessions,bf,activityAverage,todayActivity,absSessions};
 }
 function ensure(){
  const host=$('checkin');if(!host)return false;
  let el=$('fatLossModel');
  if(!el)host.insertAdjacentHTML('afterbegin',`
  <div id="fatLossModel" class="card">
-  <div class="section-title"><div><div class="tinycaps">Activity & energy</div><h3 style="margin:3px 0">Daily reference</h3><div class="muted">Rolling 7-day activity estimate, with selected-day activity shown separately.</div></div><span class="pill live">Active</span></div>
+  <div class="section-title"><div><div class="tinycaps">Activity & energy</div><h3 style="margin:3px 0">Daily targets & activity</h3><div class="muted">Rolling 7-day activity estimate, with selected-day activity shown separately.</div></div><span class="pill live">Active</span></div>
   <div id="flmSummary"></div>
   <div class="flm-divider"></div>
   <div class="section-title"><b>Your usual routine</b><span class="small">Planning estimate only</span></div>
@@ -82,7 +85,7 @@ function render(){
 
  const remaining=(target,used)=>Math.max(0,target-used);
  $('flmSummary').innerHTML=`
- <div class="flm-primary"><span class="flm-small">Estimated maintenance for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day average · selected-day activity estimate ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal logged</div><div class="flm-small" style="margin-top:5px">Usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week · abs logged: ${m.absSessions} in the last 7 days.</div></div>
+ <div class="flm-primary"><span class="flm-small">${m.custom?"Saved daily calorie target":"Estimated maintenance"} for ${d}</span><strong>${fmt(m.cal)} kcal</strong><div class="flm-small">7-day maintenance estimate ${fmt(m.reference)} kcal · selected-day activity estimate ${fmt(m.todayEstimate)} kcal · ${fmt(x.k)} kcal logged</div><div class="flm-small" style="margin-top:5px">Usual steps midpoint: ${fmt(m.usualSteps)} · gym baseline: ${m.sessions} sessions/week · abs logged: ${m.absSessions} in the last 7 days.</div></div>
  <div class="flm-macros">
   <div class="flm-macro"><span>Protein left</span><b>${n(remaining(m.protein,x.p))} g</b><span>Target ${m.protein} g</span></div>
   <div class="flm-macro"><span>Carbs left</span><b>${n(remaining(m.carbs,x.c))} g</b><span>Target ${n(m.carbs)} g</span></div>
@@ -104,7 +107,7 @@ function install(){
  if(typeof target!=='function'||typeof renderTargets!=='function')return false;
  if(window.__lyseDailyPlanInstalled)return true;window.__lyseDailyPlanInstalled=true;
  const oldTarget=target;
- target=function(){const t=oldTarget(),m=calc();const def=Math.max(0,m.tdee-m.cal),dl=def/7700;return{...t,maint:m.tdee,cal:m.cal,def,dailyLoss:dl,weeklyDef:def*7,weeklyLoss:dl*7,pro:m.protein,fat:m.fat,carb:m.carbs,raw:m.cal,st:'ESTIMATED MAINTENANCE REFERENCE',monthlyDef:0,monthlyLoss:0,projectedDays:0,projectedGoal:null,weeklyModel:m}};
+ target=function(){const t=oldTarget(),m=calc();const def=Math.max(0,m.tdee-m.cal),dl=def/7700;return{...t,maint:m.tdee,cal:m.cal,def,dailyLoss:dl,weeklyDef:def*7,weeklyLoss:dl*7,pro:m.protein,fat:m.fat,carb:m.carbs,raw:m.cal,st:m.custom?'SAVED CUSTOM TARGETS':'ESTIMATED MAINTENANCE REFERENCE',monthlyDef:0,monthlyLoss:0,projectedDays:0,projectedGoal:null,weeklyModel:m}};
  renderTargets=function(){render()};
  const oldToday=renderToday;renderToday=function(){oldToday.apply(this,arguments);render()};
  if(state)render();return true;
